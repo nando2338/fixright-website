@@ -1,0 +1,11 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  base = "."
+  publish = "fixright-home-renovations/dist"
+
+# Preserve links to the previous preview location.
+[[redirects]]
+  from = "/fixright-home-renovations/dist/*"
+  to = "/:splat"
+  status = 301
