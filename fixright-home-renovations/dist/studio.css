@@ -80,3 +80,7 @@ main .block{margin-top:42px}.utility{justify-content:center}.utility a:first-of-
 .outbound{white-space:pre-line;overflow-wrap:anywhere}
 .outbound img{object-fit:cover;width:88px;height:88px;margin:4px}
 .services-photo{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
+
+/* Leave room for the host's visible attribution without obstructing customer chat. */
+.chat{bottom:calc(4.25rem + env(safe-area-inset-bottom));}
+.chatBox{max-height:min(70dvh,36rem,calc(100dvh - 9rem - env(safe-area-inset-bottom)));}
