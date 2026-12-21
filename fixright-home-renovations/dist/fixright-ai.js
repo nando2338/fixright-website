@@ -1,5 +1,19 @@
 (() => {
   async function ask(message,lang,assistant,history=[]){
+    // Only use explicit dates; never infer a customer date or invent availability.
+    const match=message.match(/\b(20\d{2}-\d{2}-\d{2})\b/g);
+    const schedule=/\b(visit|appointment|available|availability|schedule|book|visita|cita|disponib\w*|agenda\w*|reserv\w*|horario)\b/i.test(message)||(/^20\d{2}-\d{2}-\d{2}$/.test(message.trim()));
+    if(schedule&&match?.length===1){
+      const es=lang==='es',date=match[0];
+      try {
+        const r=await fetch('/api/fixright-booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'availability',date}),signal:AbortSignal.timeout(18000)});
+        const j=await r.json();
+        if(!r.ok||j.status!=='available'||j.date!==date||!Array.isArray(j.slots)||!j.slots.every(t=>/^\d{2}:\d{2}$/.test(t)))throw Error('unavailable');
+        const labels=j.slots.map(t=>{const [h,m]=t.split(':');return (Number(h)%12||12)+':'+m+(Number(h)<12?(es?' a. m.':' AM'):(es?' p. m.':' PM'));});
+        if(!labels.length)return es?'No encontré horarios libres para el '+date+'. Elige otra fecha o envía una solicitud para revisión.':'I did not find open times for '+date+'. Choose another date or send a request for review.';
+        return es?'Para el '+date+' figuran estos horarios libres ahora (Atlanta): '+labels.join(', ')+'. Puedes elegir uno en el formulario de visita. Todavía no hay una cita reservada.':'For '+date+', these times are currently open (Atlanta): '+labels.join(', ')+'. Choose one in the visit form. No appointment is booked yet.';
+      }catch{return es?'No pude comprobar la agenda en este momento. Puedes enviar tu solicitud de visita para revisión; no hay una cita confirmada.':'I could not verify the calendar right now. You can send a visit request for review; no appointment is confirmed.';}
+    }
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),22000);
     try{
       const r=await fetch('/api/fixright-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:message.slice(0,500),lang,assistant,history:history.slice(-8)}),signal:controller.signal});
