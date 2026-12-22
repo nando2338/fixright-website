@@ -8,6 +8,7 @@
       try {
         const r=await fetch('/api/fixright-booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'availability',date}),signal:AbortSignal.timeout(18000)});
         const j=await r.json();
+        if(r.status===503&&j.status==='pending'&&j.reason==='disabled')return es?'Con gusto revisaremos tu solicitud para el '+date+'. Atendemos de lunes a viernes, de 9 a. m. a 5 p. m. (Atlanta). Envíanos tu horario preferido en el formulario y el equipo confirmará la disponibilidad.':'We would be happy to review your visit request for '+date+'. We work Monday through Friday, 9 AM to 5 PM (Atlanta). Send your preferred time through the form and our team will confirm availability.';
         if(!r.ok||j.status!=='available'||j.date!==date||!Array.isArray(j.slots)||!j.slots.every(t=>/^\d{2}:\d{2}$/.test(t)))throw Error('unavailable');
         const labels=j.slots.map(t=>{const [h,m]=t.split(':');return (Number(h)%12||12)+':'+m+(Number(h)<12?(es?' a. m.':' AM'):(es?' p. m.':' PM'));});
         if(!labels.length)return es?'No encontré horarios libres para el '+date+'. Elige otra fecha o envía una solicitud para revisión.':'I did not find open times for '+date+'. Choose another date or send a request for review.';
