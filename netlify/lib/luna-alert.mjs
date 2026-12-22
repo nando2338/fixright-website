@@ -48,7 +48,7 @@ export function mapCall(payload,{agent,number,ignored=[]}={}) {
   const text = ['Origen: Luna (llamada telefónica). ID: '+c.call_id, 'Tipo: '+safe(type,100), 'Estado: revisión manual; no hay visita ni precio confirmados.', consent?'Consentimiento: sí.':'Consentimiento no confirmado: revisar en Retell sin contactar.', ...(consent ? ['Trabajo: '+(scope||'No indicado'),'Dirección dictada: '+(address||'No indicada'),'Horario solicitado: '+(preferred||'No indicado'),'Alternativa: '+(alternate||'No indicada'),'Verificar teléfono, correo y dirección antes de contactar.'] : [])].join('\n');
   return {id:c.call_id, fields:{'form-name':'fixright-estimates','bot-field':'', 'request_type':'Estimate inquiry',name,phone,email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:'',contact_method:method,street:address,unit:'',city:'',state:'',zip:'',service,work:text,visit_date:'',visit_window:'',alternate_date:'',language:lang,timezone:'America/New_York',contact_consent:consent?'Yes':''}};
 }
-export async function handle(req,{key,store,submit,agent,number,ignored,enabled=true,now=Date.now()}) {
+export async function handle(req,{key,store,submit,agent,number,ignored,testOnly=true,enabled=true,now=Date.now()}) {
   const respond=(status,msg)=>new Response(msg??null,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain'}});
   if (req.method!=='POST') return respond(405,'Method not allowed');
   if (!key || !agent || !number || !enabled) return respond(503,'Inactive');
@@ -58,6 +58,7 @@ export async function handle(req,{key,store,submit,agent,number,ignored,enabled=
   let payload;try{payload=JSON.parse(raw)}catch{return respond(400,'Invalid JSON')}
   const lead=mapCall(payload,{agent,number,ignored});
   if(!lead)return respond(204);
+  if(testOnly && lead.fields.name!=='PRUEBA INTERNA Luna')return respond(204);
   try {
     // Atomic creation; a retry cannot create another form submission. Ambiguous outcomes are retained for manual reconciliation.
     const claimed=await store.setJSON(lead.id,{status:'dispatching',at:new Date(now).toISOString()},{onlyIfNew:true});
