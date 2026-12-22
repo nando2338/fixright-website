@@ -1,9 +1,11 @@
-# FixRight shared booking — draft, not production
+# FixRight shared booking — public request flow, automated booking disabled
 
-The current estimate form and email workflow are preserved. The preview adds a live
-availability display to the form and bilingual chat: for now the chat checks a
+The current estimate form and email workflow are preserved. The release adds a calendar-aware
+request display to the form and bilingual chat: for now the chat checks a
 single explicit date in YYYY-MM-DD format. The form still requests approval;
-no browser can create a booking with a public token.
+no browser can create a booking with a public token. Production is hard-locked
+against automatic booking and live availability in this release. Both use a clear
+manual-review fallback. Preview testing remains opt-in.
 
 The trusted backend contract is POST /api/fixright-booking:
 - availability: {"action":"availability","date":"2027-01-05"} returns only local
@@ -70,10 +72,11 @@ and pending-report workflow must be implemented and tested before production.
 5. Complete real end-to-end tests, including simultaneous web and telephone
    requests, failure after event creation, cancellations, manual busy periods,
    notification delivery, and a no-availability case. Test both English and Spanish.
-6. Only after all tests pass and a cutover is approved, deploy production with
+6. Only after all tests pass and a cutover is approved, review a code change
+   that explicitly permits production, then deploy production with
    separately scoped production credentials and retire the legacy iCloud
-   automation (do not change it from this branch). Keep the existing web and
-   phone system untouched until then.
+   automation (do not change it from this branch). Keep the existing manual
+   estimate submission and phone system operational until then.
 
 ## Reconciliation
 
