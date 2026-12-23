@@ -39,6 +39,11 @@ test('missing data, no confirmation, weekends and off-hours send nothing',async(
   assert.equal(x.sent.length,0);
 });
 test('a written estimate needs no date',async()=>{const x=make();assert.equal((await x.actions.submit_request(args({kind:'estimate',date:null,time:null}))).status,'received');assert.equal(x.sent[0][1].request_type,'Estimate inquiry');});
+test('an estimate with a date is booked like a visit and labeled as an estimate',async()=>{
+  const b=backend(),x=make({...b,canBook:true}),r=await x.actions.submit_request(args({kind:'estimate'}));
+  assert.equal(r.status,'confirmed');assert.equal(b.events[0].summary,'FixRight | Estimate');assert.equal(x.sent[0][1].request_type,'Estimate inquiry');assert.match(x.sent[0][1].work,/CITA YA AGENDADA/);
+  assert.match(outcomeMessage(r,'es'),/estimado quedó agendada: martes, 5 de enero/);assert.match(outcomeMessage(r,'en'),/estimate appointment is booked/);
+});
 test('delivery: once in production, never from previews, failures are not called sent',async()=>{
   const m=new Map();let posts=0;
   const getStore=()=>({async setJSON(k,v,o){if(o?.onlyIfNew&&m.has(k))return {modified:false};m.set(k,v);return {modified:true};},async get(k){return m.get(k);}});

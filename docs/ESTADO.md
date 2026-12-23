@@ -8,8 +8,8 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Parte | Estado |
 | --- | --- |
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
-| Formulario de visitas y estimados | Publicado. Si el cliente elige una hora exacta, la visita entra en Google Calendar y el equipo recibe el aviso. Con "Cualquier horario disponible" solo llega la solicitud y el equipo pone la hora. |
-| Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda la visita en Google Calendar sin usar el formulario. |
+| Formulario de visitas y estimados | Publicado. Visitas y estimados piden fecha. Si el cliente elige una hora exacta, la cita entra en Google Calendar y el equipo recibe el aviso. Con "Cualquier horario disponible" solo llega la solicitud y el equipo pone la hora. |
+| Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
@@ -38,6 +38,11 @@ Lo más reciente va arriba.
 
 ### 22 de diciembre de 2026
 
+- Los estimados también piden día y hora y entran en Google Calendar como
+  "FixRight | Estimate", desde el formulario y el chat. Antes, "Solicitar un
+  estimado" no pedía fecha y solo llegaba por correo. El formulario se probó en
+  español e inglés con respuestas simuladas; faltan las pruebas en la página real.
+- El dueño pidió conservar las citas de prueba para revisarlas.
 - El chat de la página ahora pide los datos y envía la solicitud él mismo
   ([PR 4](https://github.com/nando2338/fixright-website/pull/4)). Teléfono y correo
   no se envían a la IA; nombre y dirección sí. Publicado y probado en la página
