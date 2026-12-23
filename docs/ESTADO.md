@@ -8,23 +8,31 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Parte | Estado |
 | --- | --- |
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
-| Formulario de visitas y estimados | Publicado. No se envió una solicitud de prueba en esta revisión. |
+| Formulario de visitas y estimados | Publicado. Solo envía la solicitud al buzón de formularios de Netlify; **no escribe en Google Calendar**. No se ha enviado una solicitud de prueba. |
 | Chat con Luna y Toby | Funciona con IA. Probado en español (Luna) y en inglés (Toby). |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
-| Citas automáticas | Bloqueadas a propósito en producción. El equipo confirma cada visita. |
+| Citas desde la página | Bloqueadas a propósito en producción (`/api/fixright-booking` responde 503 `disabled`). El equipo confirma cada visita. |
+| Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
+| Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Solo muestra datos de ejemplo. Falta conectarlo a Supabase. |
-| Voz y guion telefónico de Luna | Están en Retell. No se han revisado para este registro. |
+| Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
 
 1. **Avisos de llamadas:** hacer una llamada diciendo "prueba interna" y
    comprobar que llegue el aviso. Después, activar los avisos reales en Netlify
    (`FIXRIGHT_LUNA_ALERTS_LIVE`). Mientras tanto, revisar las llamadas en Retell.
-2. **Citas automáticas:** conectar y probar Google Calendar siguiendo
-   [shared-booking.md](shared-booking.md). Requiere un cambio de código revisado.
-3. **Portal de clientes:** conectar Supabase y probar que cada cliente vea solo
+2. **Citas desde la página:** decidir si las solicitudes entran al calendario como
+   "por confirmar" o confirmadas, y conectar Google Calendar siguiendo
+   [shared-booking.md](shared-booking.md). Requiere acceso a Netlify y un cambio de código revisado.
+   Luna ya escribe en el calendario por su cuenta, así que el sistema de la
+   página debe leer ese mismo calendario para no duplicar citas.
+3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
+   un borrador que no debe usarse con clientes, y Luna dice que la fecha está
+   "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
+4. **Portal de clientes:** conectar Supabase y probar que cada cliente vea solo
    su obra, antes de dar acceso.
-4. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
+5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
 
 ## Historial
@@ -33,6 +41,12 @@ Lo más reciente va arriba.
 
 ### 22 de diciembre de 2026
 
+- Se probó el agendado, sin cambiar la página ni la configuración de Luna:
+  - La función de agendar de Retell creó un evento de prueba (27 de diciembre, 8 p. m.).
+  - Luna V0, por chat, creó una cita de prueba (5 de enero de 2027, 10 a. m.) y
+    se vio en "FixRight – Visitas y estimados". El borrador V2 se negó a agendar.
+  - En las cinco llamadas revisadas de ese día nadie pidió una visita con fecha.
+  - Pendiente: borrar los dos eventos de prueba y probar con una llamada.
 - Se creó este registro y `AGENTS.md`. Se revisó el sitio publicado y pasaron
   las 24 pruebas automáticas.
 - Se publicaron los avisos por llamadas de Luna, en modo de prueba
