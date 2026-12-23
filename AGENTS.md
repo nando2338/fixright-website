@@ -38,6 +38,7 @@ Actualiza `docs/ESTADO.md` en el mismo pull request que el cambio:
 | Chat de Luna y Toby en la página | `fixright-home-renovations/dist/fixright-ai.js` |
 | Respuestas de IA del chat | `netlify/functions/fixright-chat.mjs` |
 | Avisos de llamadas de Luna | `netlify/functions/fixright-luna-alert.mjs`, `netlify/lib/luna-alert.mjs` |
+| Visitas pedidas en el chat | `netlify/lib/chat-visit.mjs` |
 | Citas (bloqueadas en producción) | `netlify/functions/fixright-booking.mjs`, `netlify/lib/booking*.mjs` |
 | Base de datos (SQL) | `fixright-home-renovations/supabase/` |
 | Voz y guion telefónico de Luna | Retell, fuera de este repositorio |

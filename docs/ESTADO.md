@@ -9,7 +9,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | --- | --- |
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
 | Formulario de visitas y estimados | Publicado. Solo envía la solicitud al buzón de formularios de Netlify; **no escribe en Google Calendar**. No se ha enviado una solicitud de prueba. |
-| Chat con Luna y Toby | Funciona con IA. Probado en español (Luna) y en inglés (Toby). |
+| Chat con Luna y Toby | Funciona con IA. Pregunta los datos de la visita y envía la solicitud al equipo sin usar el formulario. Mientras el calendario siga bloqueado para la página, la visita queda por confirmar. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
 | Citas desde la página | Bloqueadas a propósito en producción (`/api/fixright-booking` responde 503 `disabled`). El equipo confirma cada visita. |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
@@ -41,6 +41,11 @@ Lo más reciente va arriba.
 
 ### 22 de diciembre de 2026
 
+- El chat de la página ahora pide los datos y envía la solicitud él mismo
+  ([PR 4](https://github.com/nando2338/fixright-website/pull/4)). Teléfono y correo
+  no se envían a la IA; nombre y dirección sí. Cuando se conecte el calendario
+  usará el mismo sistema de citas (`netlify/lib/booking-gate.mjs`). Pasaron 34
+  pruebas automáticas con datos simulados. Pendiente: probarlo con la IA real.
 - Se probó el agendado, sin cambiar la página ni la configuración de Luna:
   - La función de agendar de Retell creó un evento de prueba (27 de diciembre, 8 p. m.).
   - Luna V0, por chat, creó una cita de prueba (5 de enero de 2027, 10 a. m.) y
