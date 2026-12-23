@@ -3,7 +3,7 @@ import { availability, book, slot, uuid, ZONE } from './booking.mjs';
 
 const EMAIL=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PHONE=/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g;
-export const SERVICES=['Kitchen','Bathroom','Flooring','Painting and drywall','Trim and doors','Other'];
+export const SERVICES=['Kitchen','Bathroom','Basement','Flooring','Painting and drywall','Wallpaper','Trim and doors','Other'];
 // Phone and email never reach the AI provider: it only learns that they were given.
 export const redact=s=>s.replace(EMAIL,'[email provided]').replace(PHONE,'[phone provided]');
 export function contactFrom(texts){
