@@ -38,6 +38,12 @@ Lo más reciente va arriba.
 
 ### 22 de diciembre de 2026
 
+- El icono de la pestaña ahora es la cara de Toby con su casco amarillo (lo eligió
+  el dueño; la casa con el martillo se veía tenue). El título de la pestaña es solo
+  "FixRight Home Renovations", sin "About", "Home" ni otros nombres delante. Los
+  enlaces del icono llevan `?v=2` para que el navegador no muestre el anterior: si
+  se cambia el icono, hay que subir ese número. Probado en pestañas claras y oscuras
+  en una copia local.
 - Los estimados también piden día y hora y entran en Google Calendar como
   "FixRight | Estimate", desde el formulario y el chat. Antes, "Solicitar un
   estimado" no pedía fecha y solo llegaba por correo. El formulario se probó en
