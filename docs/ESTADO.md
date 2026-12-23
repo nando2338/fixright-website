@@ -45,7 +45,14 @@ Lo más reciente va arriba.
 - El chat ya confirma que FixRight remodela sótanos, pinta y pone papel tapiz (lo
   pidió el dueño). Antes decía que el equipo tenía que confirmar los sótanos. Las
   solicitudes del chat llegan con el servicio "Basement" o "Wallpaper".
-  Pendiente: hacer lo mismo en el guion telefónico de Luna, en Retell.
+  Probado en la página real, en español e inglés.
+- La página de servicios muestra los sótanos, con la foto "después" de un trabajo
+  propio, y el papel tapiz junto a la pintura, porque aún no hay foto de papel tapiz.
+  El formulario tiene las opciones "Remodelación de sótano" e "Instalación de papel
+  tapiz". Probado en una copia local, en español e inglés, sin enviar solicitudes.
+- En Retell está listo el borrador V4 de Luna, creado desde V3, con los mismos
+  servicios. Probado solo por chat en Retell. Pendiente: publicarlo y ponerlo en el
+  número cuando terminen las llamadas de prueba de las transferencias.
 
 ### 22 de diciembre de 2026
 
