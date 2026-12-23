@@ -72,4 +72,5 @@ test('a late or failed AI answer is asked again; the first answer wins and the r
   n=0;assert.equal(await firstAnswer(async()=>{if(++n===1)throw Error('x');return 'ok';},{every:1000}),'ok');
   n=0;assert.equal(await firstAnswer(async()=>{n++;return 'ok';},{every:5}),'ok');await new Promise(r=>setTimeout(r,20));assert.equal(n,1);
   n=0;await assert.rejects(firstAnswer(async()=>{n++;throw Error('down');},{every:5}),/down/);assert.equal(n,3);
+  const tried=[];await assert.rejects(firstAnswer((s,k)=>{tried.push(k);return new Promise(()=>{});},{every:5,wait:40}),/too slow/);assert.deepEqual(tried,[0,1,2]);
 });

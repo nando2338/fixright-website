@@ -31,7 +31,8 @@ Existing clients should contact the team directly; never invent project records.
     const actions=visitActions({conversation:body.conversation,contact,language,...requestServices(env,context)});
     const model=process.env.FIXRIGHT_AI_MODEL||(directKey?'gpt-6.1-terra':'gpt-6-luna');
     const reply=await converse({actions,language,input:[...past,{role:'user',content:redact(body.message.trim())}],
-      create:(input,last)=>firstAnswer(signal=>client.responses.create({model,instructions:system,input,tools,tool_choice:last?'none':'auto',parallel_tool_calls:false,max_output_tokens:500,reasoning:{effort:'none'},store:false},{signal}))});
+      // A late answer is asked again to the lighter model.
+      create:(input,last,wait)=>firstAnswer((signal,attempt)=>client.responses.create({model:attempt?'gpt-6-luna':model,instructions:system,input,tools,tool_choice:last?'none':'auto',parallel_tool_calls:false,max_output_tokens:500,reasoning:{effort:'none'},store:false},{signal}),{wait})});
     if(!reply)return response(503,{error:'empty-ai-response'});
     return response(200,{reply:reply.slice(0,1400),assistant,source:'ai'});
   }catch(e){console.warn('FixRight AI request failed',e?.status||e?.name||'unknown');return response(503,{error:'ai-unavailable'});}
