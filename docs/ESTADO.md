@@ -38,6 +38,12 @@ Lo más reciente va arriba.
 - Se publicaron los avisos por llamadas de Luna, en modo de prueba
   ([PR 2](https://github.com/nando2338/fixright-website/pull/2)).
   Pendiente: probarlos con una llamada.
+- Se preparó el icono de la pestaña del navegador (la casa y el martillo del
+  logo) en todas las páginas, más el icono para la pantalla de inicio del
+  teléfono. Antes no había ninguno y el navegador mostraba una "F". Archivos:
+  `favicon.ico`, `favicon.png` y `apple-touch-icon.png` en
+  `fixright-home-renovations/dist/`. Probado en una copia local; se publica al
+  unir su pull request.
 
 ### 21 de diciembre de 2026
 
