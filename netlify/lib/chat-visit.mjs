@@ -32,7 +32,7 @@ function stableId(...parts){
   return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20,32)].join('-');
 }
 // store/calendar are null while the calendar is disabled; deliver sends the request to the team.
-export function visitActions({conversation,contact,language,store=null,calendar=null,canBook=false,digestSecret,deliver,now=Date.now()}){
+export function visitActions({conversation,contact,language,store=null,calendar=null,canBook=false,digestSecret,deliver,origin='chat de la página',now=Date.now()}){
   return {
     async check_availability({date}){
       if(!store||!calendar)return {status:'calendar_not_connected',note:'Accept any future weekday start from 09:00 to 16:00 as a preference.'};
@@ -56,7 +56,7 @@ export function visitActions({conversation,contact,language,store=null,calendar=
       }
       const sent=await deliver(id,{'form-name':'fixright-estimates','bot-field':'',request_type:visit?'Visit and estimate':'Estimate inquiry',
         name:d.name,phone:d.phone,email:d.email,contact_method:'Phone',street:d.address,unit:'',city:'',state:'',zip:'',service:d.service,
-        work:(booked?'CITA YA AGENDADA en el calendario. ':visit?'PENDIENTE: confirmar horario con el cliente. ':'')+'Origen: chat de la página. '+d.description,
+        work:(booked?'CITA YA AGENDADA en el calendario. ':visit?'PENDIENTE: confirmar horario con el cliente. ':'')+'Origen: '+origin+'. '+d.description,
         visit_date:when.date||'',visit_window:when.time||'',alternate_date:'',language,timezone:ZONE,contact_consent:'Yes'});
       if(booked)return {status:'confirmed',...when};
       return {status:sent==='sent'?'received':sent==='preview'?'preview':'failed',visit,...when};
