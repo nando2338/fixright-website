@@ -1,8 +1,8 @@
 # Citas de la página en Google Calendar
 
 El chat y el formulario agendan visitas en el calendario "FixRight – Visitas y
-estimados", el mismo donde agenda Luna por teléfono (Retell). Está apagado hasta
-configurar las variables de abajo; mientras tanto, cada solicitud llega al
+estimados", el mismo donde agenda Luna por teléfono (Retell). Está encendido
+en la página publicada. Sin las variables de abajo, cada solicitud llega al
 equipo "por confirmar".
 
 ## Cómo funciona
