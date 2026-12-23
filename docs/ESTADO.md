@@ -13,7 +13,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
 | Citas desde la página | Bloqueadas a propósito en producción (`/api/fixright-booking` responde 503 `disabled`). El equipo confirma cada visita. |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
-| Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. No aparece en la cuenta personal del dueño. |
+| Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Solo muestra datos de ejemplo. Falta conectarlo a Supabase. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
@@ -45,7 +45,7 @@ Lo más reciente va arriba.
   ([PR 4](https://github.com/nando2338/fixright-website/pull/4)). Teléfono y correo
   no se envían a la IA; nombre y dirección sí. Cuando se conecte el calendario
   usará el mismo sistema de citas (`netlify/lib/booking-gate.mjs`). Pasaron 34
-  pruebas automáticas con datos simulados. Pendiente: probarlo con la IA real.
+  pruebas automáticas con datos simulados. Pendiente: probarlo con la IA real; el sitio de prueba pide iniciar sesión en Netlify.
 - Se probó el agendado, sin cambiar la página ni la configuración de Luna:
   - La función de agendar de Retell creó un evento de prueba (27 de diciembre, 8 p. m.).
   - Luna V0, por chat, creó una cita de prueba (5 de enero de 2027, 10 a. m.) y
