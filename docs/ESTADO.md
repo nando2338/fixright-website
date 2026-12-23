@@ -10,6 +10,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
 | Formulario de visitas y estimados | Publicado. Visitas y estimados piden fecha. Si el cliente elige una hora exacta, la cita entra en Google Calendar y el equipo recibe el aviso. Con "Cualquier horario disponible" solo llega la solicitud y el equipo pone la hora. |
 | Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. |
+| Trabaja con nosotros | El formulario de "Nosotros" (`about.html#trabaja`) envía la solicitud a Netlify como `fixright-work-applications`, con hasta cinco fotos. Cada solicitud llega al correo del negocio. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
@@ -32,12 +33,25 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
 
+6. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
+   ("Prueba Interna") cuando el dueño lo apruebe.
+
 ## Historial
 
 Lo más reciente va arriba.
 
 ### 22 de diciembre de 2026
 
+- El formulario "Trabaja con nosotros" ahora envía la solicitud. Antes solo preparaba
+  un mensaje de texto que la persona tenía que mandar. Las fotos se reducen en el
+  teléfono para no pasar el límite de 8 MB de Netlify, y el correo lleva en el asunto
+  el nombre y el oficio. Probado en español e inglés en una copia local con respuestas
+  simuladas: envío con cinco fotos, exceso de fotos y error de conexión. En la
+  vista previa de Netlify se envió una solicitud de prueba con dos fotos y Netlify la
+  recibió. Se creó en Netlify el aviso al mismo correo que recibe los estimados.
+  El
+  dueño confirmó el correo y una segunda prueba desde la vista previa llegó a la bandeja
+  de entrada. Pendiente: borrar las dos pruebas.
 - El icono de la pestaña ahora es la cara de Toby con su casco amarillo (lo eligió
   el dueño; la casa con el martillo se veía tenue). El título de la pestaña es solo
   "FixRight Home Renovations", sin "About", "Home" ni otros nombres delante. Los
