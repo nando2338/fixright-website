@@ -36,7 +36,6 @@ página piden la misma hora en el mismo segundo, podrían quedar dos citas.
 | `FIXRIGHT_BOOKING_ENABLED` | `true` |
 | `FIXRIGHT_GOOGLE_CALENDAR_ID` | ID del calendario |
 | `FIXRIGHT_GOOGLE_SERVICE_ACCOUNT` | contenido del archivo JSON (secreto) |
-| `FIXRIGHT_BOOKING_DIGEST_SECRET` | texto al azar de 32 caracteres o más (secreto) |
 
 En los sitios de prueba usar el calendario "FixRight – PRUEBAS de reservas".
 Un cambio de variables necesita un nuevo despliegue. Para apagar las citas:
