@@ -1,6 +1,6 @@
 // Single switch for calendar access, shared by the booking API and the chat.
-// Production stays locked until a reviewed code change adds it to this list.
-const ALLOWED_CONTEXTS=['deploy-preview'];
+// Each environment stays off until its own Netlify variables turn it on.
+const ALLOWED_CONTEXTS=['deploy-preview','production'];
 export function calendarEnabled(readEnv,context){
   const current=context?.deploy?.context;
   return ALLOWED_CONTEXTS.includes(current)&&readEnv('FIXRIGHT_BOOKING_CONTEXT')===current&&readEnv('FIXRIGHT_AVAILABILITY_ENABLED')==='true';

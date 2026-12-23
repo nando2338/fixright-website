@@ -55,8 +55,9 @@ test('conversation loop runs tools and replaces the AI text with the real outcom
   assert.match(r,/Envié al equipo/);assert.equal(x.sent.length,1);
   assert.equal(await converse({actions:x.actions,language:'es',input:[],create:async()=>({output:[],output_text:'¿Cuál es la dirección?'})}),'¿Cuál es la dirección?');
 });
-test('chat booking stays locked in production',()=>{
-  const env={FIXRIGHT_BOOKING_CONTEXT:'production',FIXRIGHT_AVAILABILITY_ENABLED:'true',FIXRIGHT_BOOKING_ENABLED:'true',FIXRIGHT_BOOKING_DIGEST_SECRET:'x'.repeat(32)};
-  assert.equal(bookingEnabled(k=>env[k],{deploy:{context:'production'}}),false);
+test('each environment needs its own switches to book',()=>{
+  const env=x=>({FIXRIGHT_BOOKING_CONTEXT:x,FIXRIGHT_AVAILABILITY_ENABLED:'true',FIXRIGHT_BOOKING_ENABLED:'true',FIXRIGHT_BOOKING_DIGEST_SECRET:'x'.repeat(32)});
+  const on=(e,context)=>bookingEnabled(k=>e[k],{deploy:{context}});
+  assert.equal(on(env('production'),'production'),true);assert.equal(on(env('deploy-preview'),'production'),false);assert.equal(on(env('production'),'branch-deploy'),false);assert.equal(on({},'production'),false);
 });
 test('upcoming days use the Atlanta date',()=>{assert.equal(upcomingDays(Date.parse('2026-12-23T02:00:00Z'))[0],'Tuesday 2026-12-22');});

@@ -75,12 +75,9 @@ test('feature switch and context default to disabled; no backend called',async()
   const r=await disabled(post('book',env.FIXRIGHT_BOOKING_TOKEN),context);assert.equal(r.status,503);assert.equal((await r.json()).reason,'disabled');
 });
 
-test('production is locked even with every environment feature switch enabled',async()=>{
-  let backendCalled=false;
-  const h=createHandler({readEnv:k=>k==='FIXRIGHT_BOOKING_CONTEXT'?'production':env[k],makeStore:()=>{backendCalled=true;throw Error('must not access');},makeCalendar:()=>{backendCalled=true;throw Error('must not access');}});
-  for(const action of ['availability','book']){
-    const r=await h(post(action,env.FIXRIGHT_BOOKING_TOKEN),{deploy:{context:'production'}});
-    assert.equal(r.status,503);assert.equal((await r.json()).reason,'disabled');
-  }
-  assert.equal(backendCalled,false);
+test('production stays off unless its own variables turn it on',async()=>{
+  let called=false;
+  const h=createHandler({readEnv:k=>env[k],makeStore:()=>{called=true;throw Error('must not access');}});
+  for(const action of ['availability','book','request'])assert.notEqual((await h(post(action,env.FIXRIGHT_BOOKING_TOKEN),{deploy:{context:'production'}})).status,200);
+  assert.equal(called,false);
 });
