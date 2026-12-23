@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 22 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 23 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -9,7 +9,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | --- | --- |
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
 | Formulario de visitas y estimados | Publicado. Visitas y estimados piden fecha. Si el cliente elige una hora exacta, la cita entra en Google Calendar y el equipo recibe el aviso. Con "Cualquier horario disponible" solo llega la solicitud y el equipo pone la hora. |
-| Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. |
+| Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. Confirma sin consultar: cocinas, baños, sótanos, pisos y cerámica, pintura y drywall, papel tapiz, molduras, puertas y clósets. |
 | Trabaja con nosotros | El formulario de "Nosotros" (`about.html#trabaja`) envía la solicitud a Netlify como `fixright-work-applications`, con hasta cinco fotos. Cada solicitud llega al correo del negocio. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
@@ -39,6 +39,13 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 ## Historial
 
 Lo más reciente va arriba.
+
+### 23 de diciembre de 2026
+
+- El chat ya confirma que FixRight remodela sótanos, pinta y pone papel tapiz (lo
+  pidió el dueño). Antes decía que el equipo tenía que confirmar los sótanos. Las
+  solicitudes del chat llegan con el servicio "Basement" o "Wallpaper".
+  Pendiente: hacer lo mismo en el guion telefónico de Luna, en Retell.
 
 ### 22 de diciembre de 2026
 

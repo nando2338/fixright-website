@@ -78,3 +78,6 @@ test('a message repeated by the AI is shown once',async()=>{
   const m={type:'message',content:[{type:'output_text',text:'¿Cuál es la dirección?'}]};
   assert.equal(await converse({actions:{},language:'es',input:[],create:async()=>({output:[m,m],output_text:'xx'})}),'¿Cuál es la dirección?');
 });
+test('basement and wallpaper requests keep their service instead of Other',async()=>{
+  for(const service of ['Basement','Wallpaper']){const x=make();await x.actions.submit_request(args({service}));assert.equal(x.sent[0][1].service,service);}
+});
