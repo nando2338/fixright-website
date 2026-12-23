@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {contactFrom,converse,formDelivery,outcomeMessage,redact,upcomingDays,visitActions} from '../netlify/lib/chat-visit.mjs';
+import {contactFrom,converse,firstAnswer,formDelivery,outcomeMessage,redact,upcomingDays,visitActions} from '../netlify/lib/chat-visit.mjs';
 import {bookingEnabled} from '../netlify/lib/booking-gate.mjs';
 const now=Date.parse('2026-12-21T12:00:00Z'),conversation='00000000-0000-4000-8000-000000000001';
 const args=(x={})=>({kind:'visit',name:'Cliente de Prueba',address:'1 Prueba Street, Atlanta GA 30303',service:'Painting and drywall',work:'Pintar una sala',date:'2027-01-05',time:'10:00',customer_confirmed:true,...x});
@@ -66,3 +66,10 @@ test('each environment needs its own switches to book',()=>{
   assert.equal(on(env('production'),'production'),true);assert.equal(on(env('deploy-preview'),'production'),false);assert.equal(on(env('production'),'branch-deploy'),false);assert.equal(on({},'production'),false);
 });
 test('upcoming days use the Atlanta date',()=>{assert.equal(upcomingDays(Date.parse('2026-12-23T02:00:00Z'))[0],'Tuesday 2026-12-22');});
+test('a late or failed AI answer is asked again; the first answer wins and the rest are canceled',async()=>{
+  let n=0,signals=[];
+  assert.equal(await firstAnswer(s=>{signals.push(s);return ++n===1?new Promise(()=>{}):'ok';},{every:5}),'ok');assert.equal(n,2);assert(signals[0].aborted);
+  n=0;assert.equal(await firstAnswer(async()=>{if(++n===1)throw Error('x');return 'ok';},{every:1000}),'ok');
+  n=0;assert.equal(await firstAnswer(async()=>{n++;return 'ok';},{every:5}),'ok');await new Promise(r=>setTimeout(r,20));assert.equal(n,1);
+  n=0;await assert.rejects(firstAnswer(async()=>{n++;throw Error('down');},{every:5}),/down/);assert.equal(n,3);
+});
