@@ -41,7 +41,11 @@ Lo más reciente va arriba.
 - Los estimados también piden día y hora y entran en Google Calendar como
   "FixRight | Estimate", desde el formulario y el chat. Antes, "Solicitar un
   estimado" no pedía fecha y solo llegaba por correo. El formulario se probó en
-  español e inglés con respuestas simuladas; faltan las pruebas en la página real.
+  español e inglés con respuestas simuladas. En la página real, en español, agendó
+  un estimado (12 de enero de 2027, 10 a. m.) y una visita (13 de enero, 11 a. m.).
+- El chat fallaba a ratos porque la IA de OpenAI a veces tarda más de 15 segundos.
+  Ahora, si no responde en 5 segundos, la página vuelve a preguntar (hasta tres
+  veces) y usa la primera respuesta que llegue.
 - El dueño pidió conservar las citas de prueba para revisarlas.
 - El chat de la página ahora pide los datos y envía la solicitud él mismo
   ([PR 4](https://github.com/nando2338/fixright-website/pull/4)). Teléfono y correo

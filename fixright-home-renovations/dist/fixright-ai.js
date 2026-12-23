@@ -6,7 +6,7 @@
     try{let id=sessionStorage.getItem('fixright-chat-id');if(!id){id=make();sessionStorage.setItem('fixright-chat-id',id);}return id;}catch{return memoryId=memoryId||make();}
   }
   async function ask(message,lang,assistant,history=[]){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),55000);
     try{
       const r=await fetch('/api/fixright-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:message.slice(0,500),lang,assistant,history:history.slice(-24).map(m=>({role:m.role,content:String(m.content).slice(0,600)})),conversation:conversationId()}),signal:controller.signal});
       if(!r.ok)throw Error(r.status===429?'rate-limit':'unavailable');
