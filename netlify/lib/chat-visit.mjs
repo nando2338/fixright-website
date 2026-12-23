@@ -89,24 +89,26 @@ export function formDelivery({production,getStore,post}){
 }
 // The AI sometimes takes far longer than usual to answer. Asks again when an answer is late
 // (or fails) and keeps the first one that arrives. Asking has no side effects: actions run afterwards.
-export function firstAnswer(ask,{every=5000,attempts=3}={}){
+export function firstAnswer(ask,{every=4000,attempts=3,wait=22000}={}){
   return new Promise((resolve,reject)=>{
     const stop=new AbortController();let started=0,failed=0,timer;
+    const limit=setTimeout(()=>{if(stop.signal.aborted)return;clearTimeout(timer);reject(Error('AI too slow'));stop.abort();},wait);
     const start=()=>{
-      clearTimeout(timer);started++;
+      clearTimeout(timer);const n=started++;
       if(started<attempts)timer=setTimeout(start,every);
-      Promise.resolve().then(()=>ask(stop.signal)).then(r=>{if(stop.signal.aborted)return;clearTimeout(timer);resolve(r);stop.abort();},e=>{
+      Promise.resolve().then(()=>ask(stop.signal,n)).then(r=>{if(stop.signal.aborted)return;clearTimeout(timer);clearTimeout(limit);resolve(r);stop.abort();},e=>{
         if(stop.signal.aborted)return;
-        if(++failed===attempts)reject(e);else if(failed===started)start();
+        if(++failed===attempts){clearTimeout(limit);reject(e);}else if(failed===started)start();
       });
     };
     start();
   });
 }
-export async function converse({create,actions,input,language,deadline=Date.now()+30000}){
+// Netlify cuts a request after 30 seconds without a reply, so all AI answers together get 22.
+export async function converse({create,actions,input,language,deadline=Date.now()+22000}){
   const items=[...input];
   for(let round=0;round<4&&Date.now()<deadline;round++){
-    const result=await create(items,round===3);
+    const result=await create(items,round===3,deadline-Date.now());
     const calls=(result.output||[]).filter(x=>x.type==='function_call');
     if(!calls.length)return result.output_text?.trim()||'';
     items.push(...result.output);

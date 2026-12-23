@@ -44,8 +44,9 @@ Lo más reciente va arriba.
   español e inglés con respuestas simuladas. En la página real, en español, agendó
   un estimado (12 de enero de 2027, 10 a. m.) y una visita (13 de enero, 11 a. m.).
 - El chat fallaba a ratos porque la IA de OpenAI a veces tarda más de 15 segundos.
-  Ahora, si no responde en 5 segundos, la página vuelve a preguntar (hasta tres
-  veces) y usa la primera respuesta que llegue.
+  Ahora, si no responde en 4 segundos, la página vuelve a preguntar a un modelo más
+  liviano (`gpt-6-luna`, hasta dos veces) y usa la primera respuesta que llegue.
+  Netlify corta a los 30 segundos, así que la espera total de la IA es de 22.
 - El dueño pidió conservar las citas de prueba para revisarlas.
 - El chat de la página ahora pide los datos y envía la solicitud él mismo
   ([PR 4](https://github.com/nando2338/fixright-website/pull/4)). Teléfono y correo
