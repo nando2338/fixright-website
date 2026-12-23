@@ -38,6 +38,7 @@ Actualiza `docs/ESTADO.md` en el mismo pull request que el cambio:
 | Páginas publicadas | `fixright-home-renovations/dist/` |
 | Chat de Luna y Toby en la página | `fixright-home-renovations/dist/fixright-ai.js` |
 | Respuestas de IA del chat | `netlify/functions/fixright-chat.mjs` |
+| Sugerencias de dirección del formulario | `fixright-home-renovations/dist/address-suggest.js`, `netlify/functions/fixright-address.mjs`, `netlify/lib/address-suggest.mjs` |
 | Avisos de llamadas de Luna | `netlify/functions/fixright-luna-alert.mjs`, `netlify/lib/luna-alert.mjs` |
 | Visitas pedidas en el chat | `netlify/lib/chat-visit.mjs` |
 | Citas en Google Calendar (encendidas en producción) | `netlify/functions/fixright-booking.mjs`, `netlify/lib/booking*.mjs`, `netlify/lib/request-delivery.mjs` |
