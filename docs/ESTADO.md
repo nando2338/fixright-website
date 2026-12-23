@@ -17,7 +17,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Solo muestra datos de ejemplo. Falta conectarlo a Supabase. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay tres borradores sin publicar: V1, V2 y V3. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. V3 sale de V0, conserva las citas y agrega las reglas para transferir llamadas. |
-| Transferir llamadas a Juan o Roosvelt | **No funciona todavía.** La versión publicada (V0) no tiene ninguna función de transferencia. El borrador V3 ya tiene las reglas, pero le faltan las dos funciones con los teléfonos. |
+| Transferir llamadas a Juan o Roosvelt | **No funciona todavía.** La versión publicada (V0) no tiene ninguna función de transferencia. El borrador V3 ya tiene las reglas y las dos funciones con sus teléfonos; falta publicarlo. |
 
 ## Qué falta
 
@@ -36,11 +36,9 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 6. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
-7. **Transferir llamadas:** en el borrador V3 de Retell, crear las funciones
-   `transfer_to_juan` y `transfer_to_roosvelt` (tipo "Warm transfer") con los
-   teléfonos que confirme el dueño. Los números van solo en Retell, nunca aquí.
-   Después, publicar V3 con la aprobación del dueño y probar con una llamada a
-   cada uno, y otra en la que no contesten.
+7. **Transferir llamadas:** publicar V3 en Retell con la aprobación del dueño y
+   probar con una llamada a cada uno, y otra en la que no contesten. Los números
+   de teléfono van solo en Retell, nunca aquí.
 
 ## Historial
 
@@ -53,8 +51,11 @@ Lo más reciente va arriba.
   calendario y agendar, y su guion le prohíbe transferir sin una función conectada.
 - Se creó en Retell el borrador V3 a partir de V0. Su guion ahora dice a quién
   transferir, solo de lunes a viernes de 9 a. m. a 5 p. m., y que tome un mensaje si
-  no contestan. El horario salió del guion de V2; falta que el dueño lo confirme.
-  No está publicado ni probado, y V0 sigue atendiendo las llamadas.
+  no contestan. El dueño confirmó el horario y que Roosvelt atiende solo en español.
+- V3 tiene dos funciones "Warm transfer", `transfer_to_juan` y `transfer_to_roosvelt`,
+  con los números que dio el dueño. Probado solo por chat en Retell: activa la función
+  correcta para cada uno y, en inglés, avisa que Roosvelt habla solo español. Falta
+  probar con llamadas. V3 no está publicado y V0 sigue atendiendo.
 
 ### 22 de diciembre de 2026
 
