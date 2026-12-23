@@ -110,7 +110,11 @@ export async function converse({create,actions,input,language,deadline=Date.now(
   for(let round=0;round<4&&Date.now()<deadline;round++){
     const result=await create(items,round===3,deadline-Date.now());
     const calls=(result.output||[]).filter(x=>x.type==='function_call');
-    if(!calls.length)return result.output_text?.trim()||'';
+    if(!calls.length){
+      // The AI can send the same message twice in one answer; show it once.
+      const said=(result.output||[]).filter(x=>x.type==='message').map(m=>(m.content||[]).map(c=>c.text||'').join('').trim()).filter(Boolean);
+      return [...new Set(said)].join('\n')||result.output_text?.trim()||'';
+    }
     items.push(...result.output);
     for(const call of calls){
       let r;
