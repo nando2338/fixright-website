@@ -1,0 +1,83 @@
+# Estado del proyecto FixRight
+
+Última actualización: 22 de diciembre de 2026 (hora de Atlanta).
+Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
+
+## Cómo está hoy
+
+| Parte | Estado |
+| --- | --- |
+| Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
+| Formulario de visitas y estimados | Publicado. Solo envía la solicitud al buzón de formularios de Netlify; **no escribe en Google Calendar**. No se ha enviado una solicitud de prueba. |
+| Chat con Luna y Toby | Funciona con IA. Pregunta los datos de la visita y envía la solicitud al equipo sin usar el formulario. Mientras el calendario siga bloqueado para la página, la visita queda por confirmar. |
+| Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
+| Citas desde la página | Bloqueadas a propósito en producción (`/api/fixright-booking` responde 503 `disabled`). El equipo confirma cada visita. |
+| Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
+| Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
+| Portal de clientes ("Mi obra") | Solo muestra datos de ejemplo. Falta conectarlo a Supabase. |
+| Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
+
+## Qué falta
+
+1. **Avisos de llamadas:** hacer una llamada diciendo "prueba interna" y
+   comprobar que llegue el aviso. Después, activar los avisos reales en Netlify
+   (`FIXRIGHT_LUNA_ALERTS_LIVE`). Mientras tanto, revisar las llamadas en Retell.
+2. **Citas desde la página:** decidir si las solicitudes entran al calendario como
+   "por confirmar" o confirmadas, y conectar Google Calendar siguiendo
+   [shared-booking.md](shared-booking.md). Requiere acceso a Netlify y un cambio de código revisado.
+   Luna ya escribe en el calendario por su cuenta, así que el sistema de la
+   página debe leer ese mismo calendario para no duplicar citas.
+3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
+   un borrador que no debe usarse con clientes, y Luna dice que la fecha está
+   "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
+4. **Portal de clientes:** conectar Supabase y probar que cada cliente vea solo
+   su obra, antes de dar acceso.
+5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
+   chat funciona con respuestas locales. Ya usa IA.
+
+## Historial
+
+Lo más reciente va arriba.
+
+### 22 de diciembre de 2026
+
+- El chat de la página ahora pide los datos y envía la solicitud él mismo
+  ([PR 4](https://github.com/nando2338/fixright-website/pull/4)). Teléfono y correo
+  no se envían a la IA; nombre y dirección sí. Cuando se conecte el calendario
+  usará el mismo sistema de citas (`netlify/lib/booking-gate.mjs`). Pasaron 34
+  pruebas automáticas con datos simulados. Pendiente: probarlo con la IA real. En
+  el sitio de prueba el chat responde 503 porque la clave de OpenAI solo existe
+  en producción. En Netlify no hay ninguna variable de Google Calendar ni de Supabase.
+- Se probó el agendado, sin cambiar la página ni la configuración de Luna:
+  - La función de agendar de Retell creó un evento de prueba (27 de diciembre, 8 p. m.).
+  - Luna V0, por chat, creó una cita de prueba (5 de enero de 2027, 10 a. m.) y
+    se vio en "FixRight – Visitas y estimados". El borrador V2 se negó a agendar.
+  - En las cinco llamadas revisadas de ese día nadie pidió una visita con fecha.
+  - Pendiente: borrar los dos eventos de prueba y probar con una llamada.
+- Se creó este registro y `AGENTS.md`. Se revisó el sitio publicado y pasaron
+  las 24 pruebas automáticas.
+- Se publicaron los avisos por llamadas de Luna, en modo de prueba
+  ([PR 2](https://github.com/nando2338/fixright-website/pull/2)).
+  Pendiente: probarlos con una llamada.
+
+### 21 de diciembre de 2026
+
+- Se mejoraron las solicitudes de visita en el formulario y el chat, y se
+  preparó el sistema de citas, que quedó bloqueado en producción
+  ([PR 1](https://github.com/nando2338/fixright-website/pull/1)).
+
+### 20 de diciembre de 2026
+
+- Se puso el teléfono del negocio, (786) 956-7489, en el sitio y en las
+  respuestas del chat, y se separó el chat de texto del teléfono.
+
+### 19 de diciembre de 2026
+
+- Se conectaron Luna y Toby a la IA.
+- Se creó el formulario bilingüe de estimados y visitas.
+- Horario de visitas: lunes a viernes, de 9 a. m. a 5 p. m., con 30 minutos de
+  visita y 30 de traslado.
+
+### 14 de diciembre de 2026
+
+- Se guardó el sitio en este repositorio.
