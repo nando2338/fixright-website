@@ -45,7 +45,9 @@ Lo más reciente va arriba.
   ([PR 4](https://github.com/nando2338/fixright-website/pull/4)). Teléfono y correo
   no se envían a la IA; nombre y dirección sí. Cuando se conecte el calendario
   usará el mismo sistema de citas (`netlify/lib/booking-gate.mjs`). Pasaron 34
-  pruebas automáticas con datos simulados. Pendiente: probarlo con la IA real; el sitio de prueba pide iniciar sesión en Netlify.
+  pruebas automáticas con datos simulados. Pendiente: probarlo con la IA real. En
+  el sitio de prueba el chat responde 503 porque la clave de OpenAI solo existe
+  en producción. En Netlify no hay ninguna variable de Google Calendar ni de Supabase.
 - Se probó el agendado, sin cambiar la página ni la configuración de Luna:
   - La función de agendar de Retell creó un evento de prueba (27 de diciembre, 8 p. m.).
   - Luna V0, por chat, creó una cita de prueba (5 de enero de 2027, 10 a. m.) y
