@@ -30,7 +30,7 @@ export function createHandler({readEnv=env,makeStore=(_,context)=>lockStore(cont
       const ready=services(readEnv,context);
       if(!ready.canBook)return reply(503,{status:'pending',reason:'disabled'});
       const actions=visitActions({...ready,conversation:body.request_id,language:body.language==='es'?'es':'en',origin:'formulario de la página',contact:{phone:String(body.phone||''),email:String(body.email||'')}});
-      const r=await actions.submit_request({kind:'visit',name:body.name,address:body.address,service:body.service,work:body.work,date:body.date,time:body.time,customer_confirmed:body.consent===true});
+      const r=await actions.submit_request({kind:body.kind==='estimate'?'estimate':'visit',name:body.name,address:body.address,service:body.service,work:body.work,date:body.date,time:body.time,customer_confirmed:body.consent===true});
       return reply({confirmed:200,received:200,preview:200,unavailable:409,failed:503}[r.status]||400,{status:r.status});
     }
     const digestSecret=digestKey(readEnv);

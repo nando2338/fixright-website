@@ -78,7 +78,7 @@ export async function book({body,store,calendar,digestSecret,now=Date.now()}){
     return pending('availability_unverified');
   }
   try{
-    const event=await calendar.create({id:eventId,summary:'FixRight | Visit',location:customer.address,
+    const event=await calendar.create({id:eventId,summary:body.kind==='estimate'?'FixRight | Estimate':'FixRight | Visit',location:customer.address,
       description:['Request: '+requestId,'Name: '+customer.name,'Phone: '+customer.phone,'Email: '+customer.email,'Service: '+customer.service,'Project: '+customer.description,'30 min evaluation + 30 min travel.'].join('\n'),
       start:{dateTime:s.start,timeZone:ZONE},end:{dateTime:s.end,timeZone:ZONE},visibility:'private',transparency:'opaque',extendedProperties:{private:{fixright_request_id:requestId}}});
     if(event.id!==eventId||event.status!=='confirmed'||Date.parse(event.start?.dateTime)!==Date.parse(s.start)||Date.parse(event.end?.dateTime)!==Date.parse(s.end))throw Error('unverified event');

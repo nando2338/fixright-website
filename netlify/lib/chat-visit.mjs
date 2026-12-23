@@ -13,13 +13,13 @@ export function contactFrom(texts){
 export const tools=[
   {type:'function',name:'check_availability',strict:true,description:'Look up open visit start times for one date in Atlanta time.',
     parameters:{type:'object',additionalProperties:false,required:['date'],properties:{date:{type:'string',description:'YYYY-MM-DD'}}}},
-  {type:'function',name:'submit_request',strict:true,description:'Schedule a home visit or send a written-estimate request. Call only after repeating all details and receiving a clear yes. The phone and email are attached automatically.',
+  {type:'function',name:'submit_request',strict:true,description:'Schedule a home visit or an estimate appointment. Call only after repeating all details and receiving a clear yes. The phone and email are attached automatically.',
     parameters:{type:'object',additionalProperties:false,required:['kind','name','address','service','work','date','time','customer_confirmed'],properties:{
-      kind:{type:'string',enum:['visit','estimate']},name:{type:'string'},
+      kind:{type:'string',enum:['visit','estimate'],description:'estimate if the customer asked for an estimate; visit if they asked for a visit'},name:{type:'string'},
       address:{type:'string',description:'Street, unit if any, city, state and ZIP'},
       service:{type:'string',enum:SERVICES},work:{type:'string',description:'Short description of the work'},
-      date:{type:['string','null'],description:'YYYY-MM-DD; null for a written estimate'},
-      time:{type:['string','null'],description:'24-hour HH:MM on the hour or half hour; null for a written estimate'},
+      date:{type:['string','null'],description:'YYYY-MM-DD; null only for an estimate when the customer refuses to choose a date'},
+      time:{type:['string','null'],description:'24-hour HH:MM on the hour or half hour; null only when date is null'},
       customer_confirmed:{type:'boolean',description:'True only if the customer agreed to the repeated details and to FixRight using them to respond'}}}}
 ];
 export function upcomingDays(now=Date.now()){
@@ -39,7 +39,7 @@ export function visitActions({conversation,contact,language,store=null,calendar=
       return availability({date,store,calendar,now});
     },
     async submit_request(a){
-      const visit=a.kind==='visit';
+      const estimate=a.kind==='estimate',visit=!estimate||!!a.date;
       const d={name:text(a.name,100),phone:contact.phone,email:contact.email,address:text(a.address,300),service:SERVICES.includes(a.service)?a.service:'Other',description:text(a.work,1000)};
       const missing=['name','phone','address','description'].filter(k=>!d[k]);
       if(missing.length)return {status:'incomplete',missing};
@@ -50,15 +50,15 @@ export function visitActions({conversation,contact,language,store=null,calendar=
       const when=visit?{date:a.date,time:a.time}:{};
       let booked=false;
       if(visit&&canBook&&store&&calendar){
-        const r=await book({body:{request_id:id,...when,...d},store,calendar,digestSecret,now});
+        const r=await book({body:{request_id:id,kind:a.kind,...when,...d},store,calendar,digestSecret,now});
         if(r.status==='unavailable')return {status:'unavailable'};
         booked=r.status==='confirmed';
       }
-      const sent=await deliver(id,{'form-name':'fixright-estimates','bot-field':'',request_type:visit?'Visit and estimate':'Estimate inquiry',
+      const sent=await deliver(id,{'form-name':'fixright-estimates','bot-field':'',request_type:estimate?'Estimate inquiry':'Visit and estimate',
         name:d.name,phone:d.phone,email:d.email,contact_method:'Phone',street:d.address,unit:'',city:'',state:'',zip:'',service:d.service,
         work:(booked?'CITA YA AGENDADA en el calendario. ':visit?'PENDIENTE: confirmar horario con el cliente. ':'')+'Origen: '+origin+'. '+d.description,
         visit_date:when.date||'',visit_window:when.time||'',alternate_date:'',language,timezone:ZONE,contact_consent:'Yes'});
-      if(booked)return {status:'confirmed',...when};
+      if(booked)return {status:'confirmed',...when,...(estimate&&{kind:'estimate'})};
       return {status:sent==='sent'?'received':sent==='preview'?'preview':'failed',visit,...when};
     }
   };
@@ -67,6 +67,7 @@ export function visitActions({conversation,contact,language,store=null,calendar=
 export function outcomeMessage(r,language){
   const es=language==='es',tr=(en,sp)=>es?sp:en;
   const when=r.date?new Intl.DateTimeFormat(es?'es-US':'en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(r.date+'T'+r.time+':00Z')):'';
+  if(r.status==='confirmed'&&r.kind==='estimate')return tr(`Your estimate appointment is booked: ${when} (Atlanta time). To change it, call (786) 956-7489.`,`Tu cita para el estimado quedó agendada: ${when} (hora de Atlanta). Para cambiarla, llama al (786) 956-7489.`);
   if(r.status==='confirmed')return tr(`Your visit is booked: ${when} (Atlanta time). To change it, call (786) 956-7489.`,`Tu visita quedó agendada: ${when} (hora de Atlanta). Para cambiarla, llama al (786) 956-7489.`);
   if(r.status==='received')return r.visit?tr(`I sent your visit request for ${when} (Atlanta time) to our team. They will contact you to confirm the time.`,`Envié al equipo tu solicitud de visita para el ${when} (hora de Atlanta). Te contactarán para confirmar el horario.`):tr('I sent your estimate request to our team. They will contact you.','Envié tu solicitud de estimado al equipo. Te contactarán.');
   if(r.status==='preview')return tr('Test site: everything is complete, but nothing was sent.','Sitio de prueba: los datos están completos, pero no se envió nada.');

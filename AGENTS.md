@@ -27,7 +27,8 @@ Actualiza `docs/ESTADO.md` en el mismo pull request que el cambio:
   una rama y une los cambios con un pull request.
 - No actives las citas automáticas en producción sin completar
   [docs/shared-booking.md](docs/shared-booking.md) y sin la aprobación del dueño.
-- La recepcionista no inventa precios ni confirma citas: las confirma el equipo.
+- La recepcionista no inventa precios ni dice que una cita quedó agendada si no
+  entró en Google Calendar.
 - El sitio es bilingüe: cada texto va en español y en inglés.
 
 ## Dónde está cada cosa
