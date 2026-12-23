@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 22 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 23 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -13,10 +13,11 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Trabaja con nosotros | El formulario de "Nosotros" (`about.html#trabaja`) envía la solicitud a Netlify como `fixright-work-applications`, con hasta cinco fotos. Cada solicitud llega al correo del negocio. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
-| Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
+| Citas desde el teléfono (Luna) | La versión que atiende en Retell (V3) conserva las funciones de agendar de V0, que **sí agendaba** directo en Google Calendar, sin pasar por este repositorio. Probado por chat con V0, no con una llamada ni con V3. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Solo muestra datos de ejemplo. Falta conectarlo a Supabase. |
-| Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
+| Voz y guion telefónico de Luna | Están en Retell. Atiende V3 desde el 23 de diciembre: es V0 más las transferencias. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
+| Transferir llamadas a Juan o Roosvelt | **Publicado, falta probarlo con llamadas.** De lunes a viernes, de 9 a. m. a 5 p. m. Si no contestan, Luna debe tomar un mensaje. |
 
 ## Qué falta
 
@@ -25,7 +26,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    (`FIXRIGHT_LUNA_ALERTS_LIVE`). Mientras tanto, revisar las llamadas en Retell.
 2. **Citas desde la página:** borrar las citas de prueba y comprobar que al borrar
    una se libere su horario. Confirmar que el aviso de una cita agendada llegue al correo.
-3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
+3. **Textos de Luna en Retell:** en V3 (igual que en V0), la función de agendar todavía dice que es
    un borrador que no debe usarse con clientes, y Luna dice que la fecha está
    "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
 4. **Portal de clientes:** conectar Supabase y probar que cada cliente vea solo
@@ -35,10 +36,28 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 6. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
+7. **Transferir llamadas:** probar con una llamada a Juan, otra a Roosvelt y otra en
+   la que no contesten. Los números van solo en Retell, nunca aquí. Para volver
+   atrás: Retell, Phone Numbers, Inbound Call Agent, elegir V0.
 
 ## Historial
 
 Lo más reciente va arriba.
+
+### 23 de diciembre de 2026
+
+- El dueño llamó a Luna, pidió hablar con Juan y luego con Roosvelt, y Luna dijo
+  que no podía transferir. Causa: V0 solo tiene funciones para colgar, ver el
+  calendario y agendar, y su guion le prohíbe transferir sin una función conectada.
+- Se creó en Retell el borrador V3 a partir de V0. Su guion ahora dice a quién
+  transferir, solo de lunes a viernes de 9 a. m. a 5 p. m., y que tome un mensaje si
+  no contestan. El dueño confirmó el horario y que Roosvelt atiende solo en español.
+- V3 tiene dos funciones "Warm transfer", `transfer_to_juan` y `transfer_to_roosvelt`,
+  con los números que dio el dueño. Probado solo por chat en Retell: activa la función
+  correcta para cada uno y, en inglés, avisa que Roosvelt habla solo español. Falta
+  probar con llamadas.
+- Con la aprobación del dueño, V3 se publicó y el número de Luna se cambió de V0 a V3.
+  En Retell, publicar una versión no cambia sola la que usa el número.
 
 ### 22 de diciembre de 2026
 
