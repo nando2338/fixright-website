@@ -74,3 +74,7 @@ test('a late or failed AI answer is asked again; the first answer wins and the r
   n=0;await assert.rejects(firstAnswer(async()=>{n++;throw Error('down');},{every:5}),/down/);assert.equal(n,3);
   const tried=[];await assert.rejects(firstAnswer((s,k)=>{tried.push(k);return new Promise(()=>{});},{every:5,wait:40}),/too slow/);assert.deepEqual(tried,[0,1,2]);
 });
+test('a message repeated by the AI is shown once',async()=>{
+  const m={type:'message',content:[{type:'output_text',text:'¿Cuál es la dirección?'}]};
+  assert.equal(await converse({actions:{},language:'es',input:[],create:async()=>({output:[m,m],output_text:'xx'})}),'¿Cuál es la dirección?');
+});

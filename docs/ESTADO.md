@@ -43,6 +43,8 @@ Lo más reciente va arriba.
   estimado" no pedía fecha y solo llegaba por correo. El formulario se probó en
   español e inglés con respuestas simuladas. En la página real, en español, agendó
   un estimado (12 de enero de 2027, 10 a. m.) y una visita (13 de enero, 11 a. m.).
+  El chat agendó un estimado (9 de febrero de 2027, 10 a. m.). Los tres se vieron
+  en el calendario.
 - El chat fallaba a ratos porque la IA de OpenAI a veces tarda más de 15 segundos.
   Ahora, si no responde en 4 segundos, la página vuelve a preguntar a un modelo más
   liviano (`gpt-6-luna`, hasta dos veces) y usa la primera respuesta que llegue.
@@ -58,7 +60,7 @@ Lo más reciente va arriba.
   - El formulario (en inglés) agendó una cita de prueba el 16 de marzo de 2027, 10 a. m.
   - El chat (en inglés) rechazó esa hora por ocupada y agendó a las 2 p. m. del mismo día.
   - Las dos se vieron en rojo en "FixRight – Visitas y estimados".
-  - Pendiente: borrar las citas de prueba. No se probó una cita completa en español.
+  - Pendiente: borrar las citas de prueba cuando el dueño termine de revisarlas.
 - Se creó el acceso de Google para la página: proyecto "FixRight Calendario Web" en
   Google Cloud y una cuenta de servicio con permiso para cambiar eventos solo en
   "FixRight – Visitas y estimados". El dueño puso la clave en Netlify y aprobó
