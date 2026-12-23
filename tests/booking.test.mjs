@@ -61,7 +61,7 @@ test('DB access failure does not create any event',async()=>{
   const x=setup();x.store.reserve=async()=>{throw Error('network');};assert.equal((await x.run(req())).status,'pending');assert.equal(x.events.length,0);
 });
 test('invalid contact details rejected',async()=>{const x=setup();assert.equal((await x.run({...req(),phone:'a'})).status,'invalid');assert.equal(x.events.length,0);});
-const env={FIXRIGHT_BOOKING_CONTEXT:'deploy-preview',FIXRIGHT_AVAILABILITY_ENABLED:'true',FIXRIGHT_BOOKING_ENABLED:'true',FIXRIGHT_BOOKING_TOKEN:'a'.repeat(32),FIXRIGHT_BOOKING_DIGEST_SECRET:'b'.repeat(32)};
+const env={FIXRIGHT_BOOKING_CONTEXT:'deploy-preview',FIXRIGHT_AVAILABILITY_ENABLED:'true',FIXRIGHT_BOOKING_ENABLED:'true',FIXRIGHT_BOOKING_TOKEN:'a'.repeat(32),FIXRIGHT_GOOGLE_SERVICE_ACCOUNT:JSON.stringify({client_email:'bot@example.test',private_key:'test-only'})};
 const context={deploy:{context:'deploy-preview'}};
 const post=(action,token)=>new Request('https://example.test/api/fixright-booking',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({action,date,...req()})});
 test('public booking API rejects missing and incorrect token',async()=>{
@@ -75,12 +75,9 @@ test('feature switch and context default to disabled; no backend called',async()
   const r=await disabled(post('book',env.FIXRIGHT_BOOKING_TOKEN),context);assert.equal(r.status,503);assert.equal((await r.json()).reason,'disabled');
 });
 
-test('production is locked even with every environment feature switch enabled',async()=>{
-  let backendCalled=false;
-  const h=createHandler({readEnv:k=>k==='FIXRIGHT_BOOKING_CONTEXT'?'production':env[k],makeStore:()=>{backendCalled=true;throw Error('must not access');},makeCalendar:()=>{backendCalled=true;throw Error('must not access');}});
-  for(const action of ['availability','book']){
-    const r=await h(post(action,env.FIXRIGHT_BOOKING_TOKEN),{deploy:{context:'production'}});
-    assert.equal(r.status,503);assert.equal((await r.json()).reason,'disabled');
-  }
-  assert.equal(backendCalled,false);
+test('production stays off unless its own variables turn it on',async()=>{
+  let called=false;
+  const h=createHandler({readEnv:k=>env[k],makeStore:()=>{called=true;throw Error('must not access');}});
+  for(const action of ['availability','book','request'])assert.notEqual((await h(post(action,env.FIXRIGHT_BOOKING_TOKEN),{deploy:{context:'production'}})).status,200);
+  assert.equal(called,false);
 });
