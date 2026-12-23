@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { availability, book } from '../lib/booking.mjs';
-import { calendarEnabled } from '../lib/booking-gate.mjs';
+import { calendarEnabled, digestKey } from '../lib/booking-gate.mjs';
 import { googleCalendar } from '../lib/booking-adapters.mjs';
 import { lockStore, requestServices } from '../lib/request-delivery.mjs';
 import { visitActions } from '../lib/chat-visit.mjs';
@@ -33,8 +33,8 @@ export function createHandler({readEnv=env,makeStore=(_,context)=>lockStore(cont
       const r=await actions.submit_request({kind:'visit',name:body.name,address:body.address,service:body.service,work:body.work,date:body.date,time:body.time,customer_confirmed:body.consent===true});
       return reply({confirmed:200,received:200,preview:200,unavailable:409,failed:503}[r.status]||400,{status:r.status});
     }
-    const digestSecret=readEnv('FIXRIGHT_BOOKING_DIGEST_SECRET');
-    if(body.action==='book'&&(!digestSecret||digestSecret.length<32))return reply(503,{status:'pending',reason:'configuration'});
+    const digestSecret=digestKey(readEnv);
+    if(body.action==='book'&&!digestSecret)return reply(503,{status:'pending',reason:'configuration'});
     try{
       const store=makeStore(readEnv,context),calendar=makeCalendar(readEnv);
       const data=body.action==='availability'?await availability({date:body.date,store,calendar}):await book({body,store,calendar,digestSecret});

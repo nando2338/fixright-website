@@ -47,3 +47,12 @@ test('website form request books, and is refused from other sites or without con
   assert.equal((await post(d,'https://evil.test')).status,403);assert.equal((await post({...d,website:'spam'})).status,403);assert.equal((await post({...d,consent:false})).status,400);assert.equal(x.events.length,0);
   assert.equal((await (await post(d)).json()).status,'confirmed');assert.match(sent[0].work,/CITA YA AGENDADA/);assert.match(sent[0].work,/formulario/);
 });
+test('booking stays off without a usable Google key, and the fingerprint key never exposes it',async()=>{
+  const {bookingEnabled,digestKey}=await import('../netlify/lib/booking-gate.mjs');
+  const env=account=>k=>({FIXRIGHT_BOOKING_CONTEXT:'production',FIXRIGHT_AVAILABILITY_ENABLED:'true',FIXRIGHT_BOOKING_ENABLED:'true',FIXRIGHT_GOOGLE_SERVICE_ACCOUNT:account})[k];
+  const context={deploy:{context:'production'}},good=JSON.stringify({client_email:'bot@example.test',private_key:'test-only'});
+  for(const bad of [undefined,'','not json','{}','null'])assert.equal(bookingEnabled(env(bad),context),false);
+  assert.equal(bookingEnabled(env(good),context),true);
+  assert.match(digestKey(env(good)),/^[0-9a-f]{64}$/);
+  assert.equal(digestKey(env(good)),digestKey(env(good)));
+});

@@ -56,7 +56,7 @@ test('conversation loop runs tools and replaces the AI text with the real outcom
   assert.equal(await converse({actions:x.actions,language:'es',input:[],create:async()=>({output:[],output_text:'¿Cuál es la dirección?'})}),'¿Cuál es la dirección?');
 });
 test('each environment needs its own switches to book',()=>{
-  const env=x=>({FIXRIGHT_BOOKING_CONTEXT:x,FIXRIGHT_AVAILABILITY_ENABLED:'true',FIXRIGHT_BOOKING_ENABLED:'true',FIXRIGHT_BOOKING_DIGEST_SECRET:'x'.repeat(32)});
+  const env=x=>({FIXRIGHT_BOOKING_CONTEXT:x,FIXRIGHT_AVAILABILITY_ENABLED:'true',FIXRIGHT_BOOKING_ENABLED:'true',FIXRIGHT_GOOGLE_SERVICE_ACCOUNT:JSON.stringify({client_email:'bot@example.test',private_key:'test-only'})});
   const on=(e,context)=>bookingEnabled(k=>e[k],{deploy:{context}});
   assert.equal(on(env('production'),'production'),true);assert.equal(on(env('deploy-preview'),'production'),false);assert.equal(on(env('production'),'branch-deploy'),false);assert.equal(on({},'production'),false);
 });
