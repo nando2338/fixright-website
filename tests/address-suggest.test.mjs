@@ -14,6 +14,10 @@ test('other states, incomplete places and duplicates are left out',()=>{
   assert.equal(toSuggestions('1280 peach',[place({state_code:'AL'}),place({city:undefined}),place({street:undefined}),null,place(),place()]).length,1);
   assert.deepEqual(toSuggestions('1280 peach',undefined),[]);
 });
+test('one address written in several ways is shown once, with its ZIP',()=>{
+  assert.deepEqual(toSuggestions('1280 peach',[place({housenumber:undefined}),place(),place({street:'Peachtree Street NE'})]).map(s=>s.zip),['30309']);
+  assert.equal(toSuggestions('1280 peach',[place(),place({postcode:'30361'})]).length,2);
+});
 test('short or number-only text is not looked up',()=>{assert.equal(cleanQuery('12 P'),'');assert.equal(cleanQuery('12345'),'');assert.equal(cleanQuery(7),'');assert.equal(cleanQuery(' 12  Oak '),'12 Oak');});
 test('the endpoint is off without a key, rejects other sites and hides failures',async()=>{
   let urls=[];

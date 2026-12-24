@@ -36,8 +36,6 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 6. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
-7. **Sugerencias de dirección:** probar con direcciones reales de Atlanta y sus alrededores.
-
 ## Historial
 
 Lo más reciente va arriba.
@@ -51,9 +49,10 @@ Lo más reciente va arriba.
   `netlify/functions/fixright-address.mjs`, con la clave solo en Netlify; Geoapify recibe
   únicamente el texto de la dirección. Su plan gratis permite 3,000 búsquedas al día, sin
   tarjeta, y exige mostrar su enlace. Probado en una copia local con respuestas simuladas,
-  en español (tamaño de teléfono) e inglés (computadora). **No se ha probado con el
-  servicio real.** El dueño creó la cuenta de Geoapify (proyecto "FixRight Website") y puso
-  la clave en Netlify, como secreta. Pendiente: esa prueba.
+  en español (tamaño de teléfono) e inglés (computadora). En la
+  vista previa de Netlify, con el servicio real, se probaron 20 direcciones de Atlanta y sus
+  alrededores: todas aparecieron con su número y ZIP. El dueño creó la cuenta de Geoapify (proyecto "FixRight Website") y puso
+  la clave en Netlify, como secreta.
 - El chat ya confirma que FixRight remodela sótanos, pinta y pone papel tapiz (lo
   pidió el dueño). Antes decía que el equipo tenía que confirmar los sótanos. Las
   solicitudes del chat llegan con el servicio "Basement" o "Wallpaper".
