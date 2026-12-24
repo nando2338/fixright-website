@@ -9,6 +9,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | --- | --- |
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
 | Formulario de visitas y estimados | Publicado. Visitas y estimados piden fecha. Si el cliente elige una hora exacta, la cita entra en Google Calendar y el equipo recibe el aviso. Con "Cualquier horario disponible" solo llega la solicitud y el equipo pone la hora. |
+| Sugerencias de dirección | Programadas en el formulario de visitas y estimados, el único del sitio que pide una dirección. La clave está en Netlify (`FIXRIGHT_GEOAPIFY_KEY`). Sin ella, o si el servicio falla, la dirección se escribe a mano como siempre. |
 | Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. Confirma sin consultar: cocinas, baños, sótanos, pisos y cerámica, pintura y drywall, papel tapiz, molduras, puertas y clósets. |
 | Trabaja con nosotros | El formulario de "Nosotros" (`about.html#trabaja`) envía la solicitud a Netlify como `fixright-work-applications`, con hasta cinco fotos. Cada solicitud llega al correo del negocio. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
@@ -35,13 +36,23 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 6. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
-
 ## Historial
 
 Lo más reciente va arriba.
 
 ### 23 de diciembre de 2026
 
+- Al escribir la dirección del proyecto en el formulario de visitas y estimados salen
+  hasta cinco direcciones de Georgia; al elegir una se llenan calle, ciudad, estado y ZIP
+  (lo pidió el dueño). Si el servicio no conoce el número de la casa, se conserva el que
+  escribió el cliente y el ZIP queda vacío para que lo ponga. Usa Geoapify desde
+  `netlify/functions/fixright-address.mjs`, con la clave solo en Netlify; Geoapify recibe
+  únicamente el texto de la dirección. Su plan gratis permite 3,000 búsquedas al día, sin
+  tarjeta, y exige mostrar su enlace. Probado en una copia local con respuestas simuladas,
+  en español (tamaño de teléfono) e inglés (computadora). En la
+  vista previa de Netlify, con el servicio real, se probaron 20 direcciones de Atlanta y sus
+  alrededores: todas aparecieron con su número y ZIP. El dueño creó la cuenta de Geoapify (proyecto "FixRight Website") y puso
+  la clave en Netlify, como secreta.
 - El chat ya confirma que FixRight remodela sótanos, pinta y pone papel tapiz (lo
   pidió el dueño). Antes decía que el equipo tenía que confirmar los sótanos. Las
   solicitudes del chat llegan con el servicio "Basement" o "Wallpaper".
