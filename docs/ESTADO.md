@@ -46,7 +46,8 @@ Lo más reciente va arriba.
   el formulario publicado sí las mostró, así que la causa no está confirmada. Se corrigió lo
   que podía impedirlo: ahora también salen en el chat cuando pregunta la dirección (antes no),
   basta con menos letras ("6000 Mc"), se da prioridad a la zona de Atlanta y se pide al
-  navegador que no ponga su propia lista encima. Probado en una copia local con respuestas
+  navegador que no ponga su propia lista encima. El formulario avisa mientras busca y cuando
+  no encuentra nada, y ya funciona en navegadores más viejos. Probado en una copia local con respuestas
   simuladas, en español e inglés.
 
 ### 23 de diciembre de 2026
