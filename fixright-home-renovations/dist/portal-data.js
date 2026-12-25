@@ -142,7 +142,7 @@ export function sampleStore(tr){
         {id:'p2',paid_on:'2026-12-15',amount_usd:3000,method:'zelle',note:tr('Second payment','Segundo pago'),created_at:at('2026-12-15')},
         {id:'p1',paid_on:'2026-12-01',amount_usd:3000,method:'check',note:tr('Deposit','Depósito inicial'),created_at:at('2026-12-01')}],
       suggestions:[{id:'s1',body:tr('Could we add a shelf inside the shower?','¿Podemos poner una repisa dentro de la ducha?'),status:'accepted',reply:tr('Yes. It will be on the back wall, at the height you choose.','Sí. Irá en la pared del fondo, a la altura que prefieras.'),created_at:at('2026-12-10')}],
-      access:{invoice:'FR-1024',phone4:'0123',locked:false}},
+      access:{invoice:'123456',phone4:'0123',locked:false}},
     {id:'kitchen',title:tr('Kitchen','Cocina'),address:'Decatur, GA',status:'planning',start_date:'2027-01-18',target_date:null,created_at:at('2026-11-20'),
       updates:[],media:[],estimates:[{id:'e3',title:tr('Kitchen remodel','Remodelación de cocina'),detail:'',amount_usd:18500,status:'pending',issued_on:'2026-12-18',created_at:at('2026-12-18')}],payments:[],suggestions:[],access:null}
   ];

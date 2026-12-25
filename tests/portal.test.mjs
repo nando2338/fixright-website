@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
 import {totals,arrange,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
 const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
-const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_URL:'https://x.supabase.co/',FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k];
+const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k],url='https://x.supabase.co';
 const enter=(handler,{body={invoice:' FR-1024 ',phone4:'4821'},origin=site,context={ip:'203.0.113.9'}}={})=>handler(new Request(site+'/api/fixright-portal-login',{method:'POST',headers:{origin},body:JSON.stringify(body)}),context);
 function supabase(found){
   const calls=[];
@@ -19,7 +19,7 @@ function supabase(found){
   return {calls,fetcher,paths:()=>calls.map(c=>c.path.split('/').pop())};
 }
 test('the right invoice and phone open a session tied to that project only',async()=>{
-  const s=supabase({status:'ok',project,email:null}),r=await enter(createHandler({readEnv:env,fetcher:s.fetcher}));
+  const s=supabase({status:'ok',project,email:null}),r=await enter(createHandler({readEnv:env,url,fetcher:s.fetcher}));
   assert.equal(r.status,200);
   assert.deepEqual(await r.json(),{status:'ok',session:{access_token:'a',refresh_token:'r',expires_in:3600}});
   assert.deepEqual([s.calls[0].body.p_invoice,s.calls[0].body.p_phone4],['FR-1024','4821']);
@@ -27,12 +27,12 @@ test('the right invoice and phone open a session tied to that project only',asyn
   const member=s.calls.find(c=>c.path.endsWith('fr_members')).body;
   assert.equal(member.project_id,project);assert.equal(member.user_id,client);
   const again=supabase({status:'ok',project,email:'obra-1@clientes.fixrightga.com'});
-  await enter(createHandler({readEnv:env,fetcher:again.fetcher}));
+  await enter(createHandler({readEnv:env,url,fetcher:again.fetcher}));
   assert.deepEqual(again.paths(),['fr_login','generate_link','verify']);
 });
 test('wrong, locked and malformed entries never reach the accounts',async()=>{
   for(const [found,request,status,calls] of [[{status:'wrong'},{},401,1],[{status:'locked'},{},429,1],[{},{body:{invoice:'FR-1',phone4:'12'}},400,0],[{},{body:{invoice:'--',phone4:'1234'}},400,0],[{},{origin:'https://other.test'},403,0],[{},{context:{}},502,0]]){
-    const s=supabase(found),r=await enter(createHandler({readEnv:env,fetcher:s.fetcher}),request);
+    const s=supabase(found),r=await enter(createHandler({readEnv:env,url,fetcher:s.fetcher}),request);
     assert.equal(r.status,status);assert.equal(s.calls.length,calls);assert(!(await r.text()).includes('secret-key'));
   }
   assert.equal((await enter(createHandler({readEnv:()=>undefined}))).status,503);

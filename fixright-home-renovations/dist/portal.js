@@ -96,7 +96,7 @@ function login(){
       {name:'password',label:txt('Password','Contraseña'),type:'password',required:true,autocomplete:'current-password'}
     ],async v=>{await store.signIn(v.email,v.password);history.replaceState(null,'',location.pathname);await route();},txt('Sign in','Entrar'))
     :form([
-      {name:'invoice',label:txt('Invoice number','Número de factura'),required:true,maxLength:40,autocomplete:'off',hint:txt('It is on the invoice FixRight gave you.','Está en la factura que te dio FixRight.')},
+      {name:'invoice',label:txt('Invoice number','Número de factura'),required:true,maxLength:40,inputMode:'numeric',autocomplete:'off',hint:txt('The 6 digits on the invoice FixRight gave you.','Los 6 números de la factura que te dio FixRight.')},
       {name:'phone4',label:txt('Last 4 digits of your phone','Últimos 4 números de tu teléfono'),required:true,...PHONE}
     ],async v=>{await store.clientSignIn(v.invoice,v.phone4);await route();},txt('See my project','Ver mi obra')),
     !team&&h('p',{},txt('Cannot get in? Call us at ','¿No puedes entrar? Llámanos al '),h('a',{href:'tel:+17869567489'},'(786) 956-7489')),

@@ -20,23 +20,23 @@ sigue en `portal.html?ejemplo`.
 - **Balance:** estimados aprobados menos pagos registrados. Los estimados por aprobar
   no suman. El avance es el del reporte con la fecha más reciente.
 
-## Conectar Supabase
+## Conexión con Supabase
 
-1. Usar el proyecto que ya existe en la organización "FixRight Home Renovations LLC" de
-   Supabase. Revisado el 24 de diciembre: plan gratis, sin usuarios y con una sola tabla,
-   `fixright_booking_slots`, vacía, que no choca con las del portal.
-2. En SQL Editor, ejecutar una vez `fixright-home-renovations/supabase/fixright.sql`.
-3. En Authentication:
-   - Apagar el registro libre ("Allow new users to sign up").
-   - Contraseña mínima: 10 caracteres.
-4. Crear la cuenta del dueño en Authentication > Users y agregarla al equipo:
+Hecho el 24 de diciembre de 2026 en el proyecto de la organización "FixRight Home
+Renovations LLC":
+
+- Se ejecutó `fixright-home-renovations/supabase/fixright.sql`.
+- Se apagó el registro libre ("Allow new users to sign up").
+- La URL y la clave *publishable*, que son públicas, están en `portal-config.js`.
+
+Falta, en este orden:
+
+1. En Netlify, guardar `FIXRIGHT_SUPABASE_SECRET_KEY` (la clave secreta de Supabase, marcada
+   como secreta). **Nunca va en el repositorio.**
+2. Crear la cuenta del dueño en Authentication > Users y agregarla al equipo:
    `insert into public.fr_staff(user_id) select id from auth.users where email='CORREO';`
    Así se agrega también a cualquier otra persona del equipo.
-5. En Netlify, guardar `FIXRIGHT_SUPABASE_URL` y `FIXRIGHT_SUPABASE_SECRET_KEY`
-   (la clave secreta, marcada como secreta). **Nunca va en el repositorio.**
-6. En `fixright-home-renovations/dist/portal-config.js`, poner la URL y la clave
-   *publishable*, que es pública.
-7. Probar en una vista previa, con dos obras y dos clientes de prueba, que cada uno vea
+3. Probar en la vista previa, con dos obras y dos clientes de prueba, que cada uno vea
    solo la suya, incluidas las fotos. Después, publicar.
 
 ## Límites del plan gratis de Supabase (consultado el 24 de diciembre de 2026)
