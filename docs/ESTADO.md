@@ -48,7 +48,10 @@ Lo más reciente va arriba.
   con respuesta. El equipo usa la misma página para cargar la información y dar acceso.
   El balance es la suma de los estimados aprobados menos los pagos. No cobra en línea.
   Reemplaza las pantallas simuladas de cliente, invitado, equipo y administración de
-  `demo.html`. Por ahora todo el equipo tiene los mismos permisos.
+  `demo.html`.
+- El dueño crea el perfil de cada cliente desde su portal de administrador. Pidió también
+  perfiles para empleados: el rol existe en la base de datos, sin permisos. Pendiente:
+  que decida qué pueden ver y construirlos.
 - El cliente entra con su número de factura y los últimos 4 números de su teléfono (lo
   pidió el dueño). El equipo entra con correo y contraseña. La base de datos bloquea la
   entrada tras varios intentos fallidos.

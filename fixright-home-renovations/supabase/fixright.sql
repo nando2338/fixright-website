@@ -4,9 +4,12 @@
 begin;
 create schema if not exists fr_private;
 
--- Equipo de FixRight: ve y edita todas las obras.
+-- Equipo de FixRight. El administrador ve y edita todo. El empleado todavía no tiene
+-- ningún permiso: falta que el dueño decida qué puede ver y hacer.
 create table public.fr_staff(
   user_id uuid primary key references auth.users on delete cascade,
+  name text not null default '' check(length(name)<=120),
+  role text not null default 'employee' check(role in ('admin','employee')),
   created_at timestamptz not null default now()
 );
 create table public.fr_projects(
@@ -18,13 +21,16 @@ create table public.fr_projects(
   target_date date,
   created_at timestamptz not null default now()
 );
--- Con qué entra el cliente: número de factura y últimos 4 números de su teléfono.
+-- Perfil del cliente, que solo ve el administrador. El cliente entra con el número de
+-- factura y los últimos 4 números de su teléfono.
 create table public.fr_access(
   project_id uuid primary key references public.fr_projects on delete cascade,
   invoice text not null check(length(invoice)<=40),
   -- "FR-1024", "fr 1024" y "#FR1024" son la misma factura.
   invoice_key text not null unique generated always as (upper(regexp_replace(invoice,'[^A-Za-z0-9]','','g'))) stored check(invoice_key<>''),
-  phone4 text not null check(phone4 ~ '^[0-9]{4}$')
+  name text not null check(length(name) between 1 and 120),
+  phone text not null check(phone ~ '^[0-9]{10,15}$'),
+  phone4 text not null generated always as (right(phone,4)) stored
 );
 -- Intentos fallidos, por factura ("inv:") y por conexión ("ip:", cifrada).
 create table public.fr_login_attempts(
@@ -100,16 +106,16 @@ create index on public.fr_suggestions(project_id);
 
 -- Estas dos funciones deciden todo el acceso. Son "security definer" para poder
 -- leer fr_staff y fr_members sin depender de las reglas de esas tablas.
-create function fr_private.is_staff() returns boolean language sql stable security definer set search_path='' as $$
-  select exists(select 1 from public.fr_staff where user_id=(select auth.uid()))
+create function fr_private.is_admin() returns boolean language sql stable security definer set search_path='' as $$
+  select exists(select 1 from public.fr_staff where user_id=(select auth.uid()) and role='admin')
 $$;
 create function fr_private.can_see(p text) returns boolean language sql stable security definer set search_path='' as $$
-  select fr_private.is_staff() or exists(
+  select fr_private.is_admin() or exists(
     select 1 from public.fr_members where project_id::text=p and user_id=(select auth.uid()))
 $$;
-revoke all on function fr_private.is_staff(),fr_private.can_see(text) from public;
+revoke all on function fr_private.is_admin(),fr_private.can_see(text) from public;
 grant usage on schema fr_private to authenticated;
-grant execute on function fr_private.is_staff(),fr_private.can_see(text) to authenticated;
+grant execute on function fr_private.is_admin(),fr_private.can_see(text) to authenticated;
 
 alter table public.fr_staff enable row level security;
 alter table public.fr_projects enable row level security;
@@ -128,7 +134,7 @@ grant select on public.fr_staff to authenticated;
 grant select,insert,update on public.fr_projects to authenticated;
 grant select on public.fr_members to authenticated;
 grant select,delete on public.fr_access,public.fr_login_attempts to authenticated;
-grant insert(project_id,invoice,phone4),update(project_id,invoice,phone4) on public.fr_access to authenticated;
+grant insert(project_id,name,phone,invoice),update(project_id,name,phone,invoice) on public.fr_access to authenticated;
 grant select,insert,update,delete on public.fr_updates,public.fr_media,public.fr_estimates,public.fr_payments to authenticated;
 grant select,delete on public.fr_suggestions to authenticated;
 -- El cliente escribe su sugerencia; el estado y la respuesta solo los cambia el equipo.
@@ -137,17 +143,17 @@ grant insert(project_id,body),update(status,reply) on public.fr_suggestions to a
 grant insert on public.fr_members to service_role;
 
 create policy own_staff_row on public.fr_staff for select to authenticated using(user_id=(select auth.uid()));
-create policy staff_all on public.fr_projects for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_all on public.fr_access for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_read on public.fr_login_attempts for select to authenticated using((select fr_private.is_staff()));
-create policy staff_unlock on public.fr_login_attempts for delete to authenticated using((select fr_private.is_staff()));
-create policy staff_all on public.fr_updates for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_all on public.fr_media for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_all on public.fr_estimates for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_all on public.fr_payments for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_read on public.fr_suggestions for select to authenticated using((select fr_private.is_staff()));
-create policy staff_answer on public.fr_suggestions for update to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_remove on public.fr_suggestions for delete to authenticated using((select fr_private.is_staff()));
+create policy staff_all on public.fr_projects for all to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
+create policy staff_all on public.fr_access for all to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
+create policy staff_read on public.fr_login_attempts for select to authenticated using((select fr_private.is_admin()));
+create policy staff_unlock on public.fr_login_attempts for delete to authenticated using((select fr_private.is_admin()));
+create policy staff_all on public.fr_updates for all to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
+create policy staff_all on public.fr_media for all to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
+create policy staff_all on public.fr_estimates for all to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
+create policy staff_all on public.fr_payments for all to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
+create policy staff_read on public.fr_suggestions for select to authenticated using((select fr_private.is_admin()));
+create policy staff_answer on public.fr_suggestions for update to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
+create policy staff_remove on public.fr_suggestions for delete to authenticated using((select fr_private.is_admin()));
 
 create policy client_read on public.fr_projects for select to authenticated using(fr_private.can_see(id::text));
 create policy client_read on public.fr_members for select to authenticated using(user_id=(select auth.uid()));
@@ -203,7 +209,7 @@ values('fixright-obras','fixright-obras',false,52428800,
 create policy fr_files_read on storage.objects for select to authenticated
   using(bucket_id='fixright-obras' and fr_private.can_see((storage.foldername(name))[1]));
 create policy fr_files_add on storage.objects for insert to authenticated
-  with check(bucket_id='fixright-obras' and (select fr_private.is_staff()));
+  with check(bucket_id='fixright-obras' and (select fr_private.is_admin()));
 create policy fr_files_remove on storage.objects for delete to authenticated
-  using(bucket_id='fixright-obras' and (select fr_private.is_staff()));
+  using(bucket_id='fixright-obras' and (select fr_private.is_admin()));
 commit;

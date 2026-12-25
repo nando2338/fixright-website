@@ -65,10 +65,10 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
       throw new PortalError(r.status===429?'locked':r.status===401||r.status===400?'invoice':'failed');
     },
     async signOut(){try{await raw('/auth/v1/logout?scope=local','POST',{},session?.access);}catch{}keep(null);},
-    async isStaff(){return (await api('/rest/v1/fr_staff?select=user_id')).length>0;},
+    async isStaff(){return (await api('/rest/v1/fr_staff?select=role&role=eq.admin')).length>0;},
     async projects(){
-      const rows=await api('/rest/v1/fr_projects?select=*,updates:fr_updates(progress,happened_on,created_at),estimates:fr_estimates(amount_usd,status,issued_on,created_at),payments:fr_payments(amount_usd,paid_on,created_at),suggestions:fr_suggestions(status,created_at)&order=created_at.desc');
-      return rows.map(p=>arrange({...p,media:[]}));
+      const rows=await api('/rest/v1/fr_projects?select=*,updates:fr_updates(progress,happened_on,created_at),estimates:fr_estimates(amount_usd,status,issued_on,created_at),payments:fr_payments(amount_usd,paid_on,created_at),suggestions:fr_suggestions(status,created_at),access:fr_access(name,invoice)&order=created_at.desc');
+      return rows.map(p=>arrange({...p,access:[p.access].flat()[0]||null,media:[]}));
     },
     async project(id){
       const rows=await api('/rest/v1/fr_projects?id=eq.'+encodeURIComponent(id)+'&select=*,updates:fr_updates(*),media:fr_media!fr_media_project_id_fkey(*),estimates:fr_estimates(*),payments:fr_payments(*),suggestions:fr_suggestions(*),access:fr_access(*)');
@@ -142,7 +142,7 @@ export function sampleStore(tr){
         {id:'p2',paid_on:'2026-12-15',amount_usd:3000,method:'zelle',note:tr('Second payment','Segundo pago'),created_at:at('2026-12-15')},
         {id:'p1',paid_on:'2026-12-01',amount_usd:3000,method:'check',note:tr('Deposit','Depósito inicial'),created_at:at('2026-12-01')}],
       suggestions:[{id:'s1',body:tr('Could we add a shelf inside the shower?','¿Podemos poner una repisa dentro de la ducha?'),status:'accepted',reply:tr('Yes. It will be on the back wall, at the height you choose.','Sí. Irá en la pared del fondo, a la altura que prefieras.'),created_at:at('2026-12-10')}],
-      access:{invoice:'123456',phone4:'0123',locked:false}},
+      access:{name:tr('Sample client','Cliente de ejemplo'),phone:'4045550123',invoice:'123456',locked:false}},
     {id:'kitchen',title:tr('Kitchen','Cocina'),address:'Decatur, GA',status:'planning',start_date:'2027-01-18',target_date:null,created_at:at('2026-11-20'),
       updates:[],media:[],estimates:[{id:'e3',title:tr('Kitchen remodel','Remodelación de cocina'),detail:'',amount_usd:18500,status:'pending',issued_on:'2026-12-18',created_at:at('2026-12-18')}],payments:[],suggestions:[],access:null}
   ];

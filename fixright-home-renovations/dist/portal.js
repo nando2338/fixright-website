@@ -85,7 +85,6 @@ const empty=text=>h('p',{className:'p-empty'},text);
 const show=(...nodes)=>root.replaceChildren(...nodes.flat().filter(Boolean));
 const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash;};
 
-const PHONE={inputMode:'numeric',pattern:'[0-9]{4}',maxLength:4,autocomplete:'off',title:'1234'};
 function login(){
   turn++;current=null;
   const team=location.hash==='#equipo';
@@ -97,7 +96,7 @@ function login(){
     ],async v=>{await store.signIn(v.email,v.password);history.replaceState(null,'',location.pathname);await route();},txt('Sign in','Entrar'))
     :form([
       {name:'invoice',label:txt('Invoice number','Número de factura'),required:true,maxLength:40,inputMode:'numeric',autocomplete:'off',hint:txt('The 6 digits on the invoice FixRight gave you.','Los 6 números de la factura que te dio FixRight.')},
-      {name:'phone4',label:txt('Last 4 digits of your phone','Últimos 4 números de tu teléfono'),required:true,...PHONE}
+      {name:'phone4',label:txt('Last 4 digits of your phone','Últimos 4 números de tu teléfono'),required:true,inputMode:'numeric',pattern:'[0-9]{4}',maxLength:4,autocomplete:'off',title:'1234'}
     ],async v=>{await store.clientSignIn(v.invoice,v.phone4);await route();},txt('See my project','Ver mi obra')),
     !team&&h('p',{},txt('Cannot get in? Call us at ','¿No puedes entrar? Llámanos al '),h('a',{href:'tel:+17869567489'},'(786) 956-7489')),
     h('p',{},h('a',{href:'portal.html?ejemplo'},txt('See a sample project','Ver una obra de ejemplo'))),
@@ -121,18 +120,31 @@ const projectFields=(p={})=>[
   {name:'start_date',label:txt('Start date','Fecha de inicio'),type:'date',value:p.start_date||''},
   {name:'target_date',label:txt('Expected finish','Entrega estimada'),type:'date',value:p.target_date||''}
 ];
+const clientFields=(a={})=>[
+  {name:'name',label:txt('Client’s name','Nombre del cliente'),value:a.name,required:true,maxLength:120,autocomplete:'off'},
+  {name:'phone',label:txt('Phone','Teléfono'),type:'tel',value:a.phone,required:true,maxLength:20,autocomplete:'off',pattern:'([^0-9]*[0-9]){10,15}[^0-9]*',title:txt('10 digits','10 números'),hint:txt('The last 4 digits are the client’s password.','Los últimos 4 números son la clave del cliente.')},
+  {name:'invoice',label:txt('Invoice number','Número de factura'),value:a.invoice,required:true,maxLength:40,autocomplete:'off',pattern:'.*[A-Za-z0-9].*',hint:txt('The client signs in with it.','Con él entra el cliente.')}
+];
+const clientData=({name,phone,invoice})=>({name,phone:phone.replace(/\D/g,''),invoice});
 const datesOrNull=v=>({...v,start_date:v.start_date||null,target_date:v.target_date||null});
 
 function list(projects){
-  show(topBar(),h('h1',{},staff?txt('Projects','Obras'):txt('My projects','Mis obras')),
-    staff&&opener(txt('New project','Nueva obra'),close=>form(projectFields(),async v=>{const p=await store.save('projects',datesOrNull(v));go('obra/'+p.id+'/acceso');},txt('Create project','Crear obra'),close)),
+  show(topBar(),h('h1',{},staff?txt('Clients and projects','Clientes y obras'):txt('My projects','Mis obras')),
+    staff&&opener(txt('New client','Nuevo cliente'),close=>{
+      let made; // Kept so that correcting a repeated invoice does not create the project twice.
+      return form([...clientFields(),...projectFields()],async({name,phone,invoice,...v})=>{
+        made=await store.save('projects',{...(made&&{id:made.id}),...datesOrNull(v)});
+        await store.saveAccess(made.id,clientData({name,phone,invoice}));
+        go('obra/'+made.id+'/acceso');
+      },txt('Create client','Crear cliente'),close);
+    }),
     projects.length?h('ul',{className:'p-list'},projects.map(p=>{
       const t=totals(p);
       return h('li',{},h('a',{className:'p-project',href:'#obra/'+p.id},
         h('span',{className:'p-row'},h('strong',{},p.title),chip(PROJECT[p.status](),p.status),staff&&p.unread>0&&chip(p.unread+' '+txt(p.unread===1?'new suggestion':'new suggestions',p.unread===1?'sugerencia nueva':'sugerencias nuevas'),'new')),
-        p.address&&h('span',{className:'p-dim'},p.address),progress(p.progress),
+        (p.access||p.address)&&h('span',{className:'p-dim'},[staff&&p.access&&p.access.name+' · '+txt('Invoice ','Factura ')+p.access.invoice,p.address].filter(Boolean).join(' · ')),progress(p.progress),
         t.agreed>0&&h('span',{className:'p-dim'},txt('Balance: ','Balance: ')+money(t.balance))));
-    })):empty(txt('Create your first project to begin.','Crea tu primera obra para empezar.')));
+    })):empty(txt('Create your first client to begin.','Crea tu primer cliente para empezar.')));
 }
 
 const reload=()=>route();
@@ -236,21 +248,18 @@ const TABS={
         {name:'reply',label:txt('Reply','Respuesta'),type:'textarea',value:s.reply,maxLength:1500},
         {name:'status',label:txt('Status','Estado'),value:s.status==='new'?'reviewing':s.status,options:choices(SUGGESTION).slice(1)}],
         async v=>{await store.save('suggestions',{id:s.id,...v});await reload();},txt('Save reply','Guardar respuesta'),close),'plain'))))):staff&&empty(txt('The client has not sent suggestions yet.','El cliente aún no ha enviado sugerencias.'))]},
-  acceso:{staff:true,label:()=>txt('Details and access','Datos y acceso'),draw(p){
+  acceso:{staff:true,label:()=>txt('Client and details','Cliente y datos'),draw(p){
     const a=p.access;
-    const edit=(label,kind)=>opener(label,close=>form([
-      {name:'invoice',label:txt('Invoice number','Número de factura'),value:a?.invoice,required:true,maxLength:40,pattern:'.*[A-Za-z0-9].*'},
-      {name:'phone4',label:txt('Last 4 digits of the client’s phone','Últimos 4 números del teléfono del cliente'),value:a?.phone4,required:true,...PHONE}],
-      async v=>{await store.saveAccess(p.id,v);await reload();},txt('Save access','Guardar acceso'),close),kind);
+    const edit=(label,kind)=>opener(label,close=>form(clientFields(a||{}),async v=>{await store.saveAccess(p.id,clientData(v));await reload();},txt('Save client','Guardar cliente'),close),kind);
     const message=txt('Hi! You can follow your project with FixRight at https://fixrightga.com/portal.html. Sign in with your invoice number and the last 4 digits of your phone.','¡Hola! Puedes seguir tu obra con FixRight en https://fixrightga.com/portal.html. Entra con tu número de factura y los últimos 4 números de tu teléfono.');
     return [
-      h('h2',{},txt('Client access','Entrada del cliente')),
+      h('h2',{},txt('Client','Cliente')),
       a?h('div',{className:'p-item'},
-        h('p',{className:'p-text'},txt('Invoice: ','Factura: '),h('strong',{},a.invoice),h('br'),txt('Phone ends in: ','Teléfono termina en: '),h('strong',{},a.phone4)),
+        h('p',{className:'p-text'},h('strong',{},a.name),h('br'),txt('Phone: ','Teléfono: ')+a.phone,h('br'),txt('Invoice: ','Factura: ')+a.invoice),
         a.locked&&h('div',{className:'p-row'},chip(txt('Locked after several failed attempts','Bloqueada por varios intentos fallidos'),'pending'),button(txt('Unlock','Desbloquear'),async()=>{await store.unlock(a);await reload();})),
-        h('div',{className:'p-row p-tools'},edit(txt('Edit','Editar'),'plain'),h('a',{className:'p-btn p-plain',href:'sms:?&body='+encodeURIComponent(message)},txt('Text the instructions','Enviar instrucciones por mensaje')),
+        h('div',{className:'p-row p-tools'},edit(txt('Edit','Editar'),'plain'),h('a',{className:'p-btn p-plain',href:'sms:'+a.phone+'?&body='+encodeURIComponent(message)},txt('Text the instructions','Enviar instrucciones por mensaje')),
           button(txt('Remove access','Quitar acceso'),async()=>{if(!confirm(txt('Remove the client’s access to this project?','¿Quitarle al cliente el acceso a esta obra?')))return;await store.saveAccess(p.id,null);await reload();})))
-      :[empty(txt('The client cannot get in yet. Add the invoice number and the last 4 digits of their phone.','El cliente todavía no puede entrar. Agrega el número de factura y los últimos 4 números de su teléfono.')),edit(txt('Give access to the client','Dar acceso al cliente'),'main')],
+      :[empty(txt('The client cannot get in yet. Add their name, phone and invoice number.','El cliente todavía no puede entrar. Agrega su nombre, teléfono y número de factura.')),edit(txt('Add client','Agregar cliente'),'main')],
       h('h2',{},txt('Project details','Datos de la obra')),
       form(projectFields(p),async v=>{await store.save('projects',{id:p.id,...datesOrNull(v)});await reload();},txt('Save changes','Guardar cambios'))];
   }}
@@ -259,7 +268,7 @@ function draw(p,tab){
   const t=totals(p),many=staff||current.many;
   const fact=(label,value,extra)=>h('div',{className:'p-fact '+(extra||'')},h('dt',{},label),h('dd',{},value));
   const names=Object.entries(TABS).filter(([,x])=>staff||!x.staff);
-  show(topBar(),many&&h('a',{className:'p-back',href:'#'},staff?txt('‹ All projects','‹ Todas las obras'):txt('‹ My projects','‹ Mis obras')),
+  show(topBar(),many&&h('a',{className:'p-back',href:'#'},staff?txt('‹ All clients','‹ Todos los clientes'):txt('‹ My projects','‹ Mis obras')),
     h('h1',{},p.title),
     h('div',{className:'p-row'},chip(PROJECT[p.status](),p.status),p.address&&h('span',{className:'p-dim'},p.address),p.target_date&&p.status!=='done'&&h('span',{className:'p-dim'},txt('Expected finish: ','Entrega estimada: ')+day(p.target_date))),
     h('section',{className:'p-summary','aria-label':txt('Summary','Resumen')},progress(p.progress),

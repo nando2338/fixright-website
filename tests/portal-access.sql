@@ -1,7 +1,9 @@
 -- Prueba de aislamiento del portal. La ejecuta tests/portal-access.sh en una base temporal.
 \set ON_ERROR_STOP on
 insert into auth.users(id) values('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-0000000000c1'),('00000000-0000-0000-0000-0000000000c2'),('00000000-0000-0000-0000-0000000000ff');
-insert into public.fr_staff(user_id) values('00000000-0000-0000-0000-00000000000a');
+insert into public.fr_staff(user_id,role) values('00000000-0000-0000-0000-00000000000a','admin');
+insert into auth.users(id) values('00000000-0000-0000-0000-0000000000e1');
+insert into public.fr_staff(user_id) values('00000000-0000-0000-0000-0000000000e1');
 create function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.jwt.claim.sub',u,false) $$;
 create function pg_temp.denied(q text) returns void language plpgsql as $$
 declare n bigint;
@@ -25,7 +27,7 @@ insert into storage.objects(bucket_id,name) select 'fixright-obras',id||'/a.jpg'
 -- Una foto no puede colgar del avance de otra obra.
 select pg_temp.denied($$insert into public.fr_media(project_id,update_id,kind,path) select '22222222-2222-2222-2222-222222222222',id,'photo','22222222-2222-2222-2222-222222222222/b.jpg' from public.fr_updates where project_id='11111111-1111-1111-1111-111111111111'$$);
 -- El equipo escribe factura y teléfono; la sesión del cliente la abre solo Netlify.
-insert into public.fr_access(project_id,invoice,phone4) values('11111111-1111-1111-1111-111111111111','FR-1024','4821'),('22222222-2222-2222-2222-222222222222','FR-1025','0007');
+insert into public.fr_access(project_id,name,phone,invoice) values('11111111-1111-1111-1111-111111111111','Ana','4045554821','FR-1024'),('22222222-2222-2222-2222-222222222222','Luis','4045550007','FR-1025');
 select pg_temp.denied($$insert into public.fr_members(project_id,user_id,email) values('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-0000000000c1','x')$$);
 set role service_role;
 insert into public.fr_members(project_id,user_id,email) values('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-0000000000c1','c1@example.com'),('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-0000000000c2','c2@example.com');
@@ -58,8 +60,8 @@ select pg_temp.denied(q) from unnest(array[
   $$delete from public.fr_media$$,
   $$insert into public.fr_members(project_id,user_id,email) values('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-0000000000c1','x')$$,
   $$select public.fr_login('FR-1025','0007','x')$$,
-  $$insert into public.fr_access(project_id,invoice,phone4) values('22222222-2222-2222-2222-222222222222','Z1','1111')$$,
-  $$update public.fr_access set phone4='1111'$$,
+  $$insert into public.fr_access(project_id,name,phone,invoice) values('22222222-2222-2222-2222-222222222222','Z','4045551111','Z1')$$,
+  $$update public.fr_access set phone='4045551111'$$,
   $$delete from public.fr_login_attempts$$,
   $$insert into public.fr_staff(user_id) values('00000000-0000-0000-0000-0000000000c1')$$,
   $$insert into storage.objects(bucket_id,name) values('fixright-obras','11111111-1111-1111-1111-111111111111/x.jpg')$$,
@@ -69,6 +71,10 @@ select pg_temp.denied(q) from unnest(array[
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ff');
 select pg_temp.rows('public.'||t,0) from unnest(array['fr_staff','fr_projects','fr_members','fr_access','fr_login_attempts','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
 select pg_temp.rows('storage.objects',0);
+-- Un empleado todavía no ve ninguna obra ni monto.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.rows('public.'||t,0) from unnest(array['fr_projects','fr_access','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
+select pg_temp.denied($$update public.fr_staff set role='admin'$$);
 set role anon;
 select pg_temp.as_user('');
 select pg_temp.denied('select * from public.'||t) from unnest(array['fr_staff','fr_projects','fr_members','fr_access','fr_login_attempts','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
@@ -109,7 +115,7 @@ select pg_temp.login('FR-1025','0007','robot','locked');
 select pg_temp.login('FR-1025','0007','c','ok');
 -- Cambiar el teléfono corta la sesión abierta.
 set role authenticated;
-update public.fr_access set phone4='9999' where invoice_key='FR1024';
+update public.fr_access set phone='4045559999' where invoice_key='FR1024';
 reset role;
 select pg_temp.rows($$public.fr_members where project_id='11111111-1111-1111-1111-111111111111'$$,0);
 select pg_temp.rows('public.fr_members',1);
