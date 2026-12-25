@@ -42,6 +42,10 @@ Lo más reciente va arriba.
 
 ### 24 de diciembre de 2026
 
+- El dueño no encontraba "Mi obra": estaba en letra pequeña en la franja azul de arriba. Ahora
+  es un botón dorado en el encabezado, a la vista también en el teléfono sin abrir el menú. El
+  menú se pliega en pantallas de hasta 1180 px para que quepa. Revisado en Chromium, en seis
+  páginas, en español e inglés, de 320 a 1440 px.
 - A pedido del dueño, desde "Administradores" en su portal puede dar y quitar acceso a otros
   administradores. El portal crea un enlace que el dueño envía; la otra persona elige con él
   su propia contraseña. Solo el dueño puede hacerlo, y nadie puede quitarlo a él.
