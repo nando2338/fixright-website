@@ -18,6 +18,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Publicado, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Inventario de herramientas y materiales | Construido dentro del portal, solo para administradores. **No funciona todavía:** falta ejecutar `inventario.sql` en Supabase, y hay que hacerlo antes de unir el cambio a `main`. |
+| Permisos por persona en el portal | Construido: el dueño marca qué partes abre cada persona. **No funciona todavía:** falta ejecutar `permisos.sql` en Supabase, después de `inventario.sql` y antes de unir el cambio a `main`. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -34,9 +35,11 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    qué pueden ver. Detalles en [portal-clientes.md](portal-clientes.md).
 5. **Inventario:** con la aprobación del dueño, ejecutar `fixright-home-renovations/supabase/inventario.sql`
    en Supabase, probarlo en la vista previa con la sesión del dueño y publicarlo.
-6. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
+6. **Permisos por persona:** con la aprobación del dueño, ejecutar `fixright-home-renovations/supabase/permisos.sql`
+   en Supabase, probarlo en la vista previa con una persona inventada y publicarlo.
+7. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
-7. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
+8. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
 ## Historial
 
@@ -44,6 +47,14 @@ Lo más reciente va arriba.
 
 ### 24 de diciembre de 2026
 
+- El dueño quiere decidir a qué partes del portal da acceso cada vez. "Administradores" ahora se
+  llama "Personas con acceso": al agregar a alguien se marcan casillas (clientes y datos de la obra;
+  avances, fotos y videos; estimados, pagos y balance; sugerencias; herramientas y materiales), y se
+  pueden cambiar después. Quien ya era administrador conserva todo hasta que el dueño lo cambie.
+  En `portal.html?ejemplo` se puede probar con personas inventadas y ver la pantalla de cada una.
+  - Probado: pruebas automáticas; las 32 combinaciones de casillas en un PostgreSQL temporal, leyendo
+    y escribiendo en cada parte; y las pantallas en tamaño de teléfono y de computadora.
+  - Sin probar: con el Supabase real. Falta ejecutar allí `permisos.sql`.
 - El dueño pidió un inventario de las herramientas y los materiales. Se construyó en el portal
   (`portal.html#inventario`), con un botón en la lista de clientes. De cada herramienta guarda
   cantidad, estado, dónde está o quién la tiene y una nota. De cada material, cantidad, en qué

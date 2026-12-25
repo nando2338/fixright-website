@@ -1,7 +1,7 @@
 -- Prueba de aislamiento del portal. La ejecuta tests/portal-access.sh en una base temporal.
 \set ON_ERROR_STOP on
 insert into auth.users(id) values('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-0000000000c1'),('00000000-0000-0000-0000-0000000000c2'),('00000000-0000-0000-0000-0000000000ff');
-insert into public.fr_staff(user_id,role) values('00000000-0000-0000-0000-00000000000a','admin');
+insert into public.fr_staff(user_id,role,owner) values('00000000-0000-0000-0000-00000000000a','admin',true);
 insert into auth.users(id) values('00000000-0000-0000-0000-0000000000e1');
 insert into public.fr_staff(user_id) values('00000000-0000-0000-0000-0000000000e1');
 create function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.jwt.claim.sub',u,false) $$;
@@ -159,9 +159,8 @@ select pg_temp.rows('public.fr_members',1);
 
 -- Administradores: solo el dueño ve la lista y quita a otros; nadie lo quita a él.
 insert into auth.users(id,email) values('00000000-0000-0000-0000-0000000000b1','b1@example.com');
-update public.fr_staff set owner=true where role='admin';
 set role service_role;
-insert into public.fr_staff(user_id,name,role) values('00000000-0000-0000-0000-0000000000b1','Eva','admin');
+insert into public.fr_staff(user_id,name,role,parts) values('00000000-0000-0000-0000-0000000000b1','Eva','admin',array['clientes']);
 set role authenticated;
 create function pg_temp.removes(u uuid,want boolean) returns void language plpgsql as $$
 begin if public.fr_team_remove(u)<>want then raise exception 'Quitar % no dio %',u,want; end if; end $$;
@@ -171,6 +170,10 @@ select pg_temp.rows('public.fr_team()',0);
 select pg_temp.removes('00000000-0000-0000-0000-00000000000a',false);
 select pg_temp.denied($$update public.fr_staff set owner=true$$);
 select pg_temp.denied($$insert into public.fr_staff(user_id,role) values('00000000-0000-0000-0000-0000000000c1','admin')$$);
+create function pg_temp.sets(u uuid,p text[],want boolean) returns void language plpgsql as $$
+begin if public.fr_team_set(u,p)<>want then raise exception 'Cambiar % a % no dio %',u,p,want; end if; end $$;
+select pg_temp.sets('00000000-0000-0000-0000-0000000000b1',array['pagos'],false);
+select pg_temp.denied($$update public.fr_staff set parts=array['pagos']$$);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
 select pg_temp.rows('public.fr_team()',0);
 select pg_temp.removes('00000000-0000-0000-0000-0000000000b1',false);
@@ -178,6 +181,66 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.rows('public.fr_team()',2);
 select pg_temp.removes('00000000-0000-0000-0000-00000000000a',false);
 select pg_temp.removes('00000000-0000-0000-0000-0000000000c2',false);
+select pg_temp.sets('00000000-0000-0000-0000-00000000000a',array[]::text[],false);
+select pg_temp.sets('00000000-0000-0000-0000-0000000000e1',array['pagos'],false);
+select pg_temp.denied($$select public.fr_team_set('00000000-0000-0000-0000-0000000000b1',array['todo'])$$);
+select pg_temp.denied($$select public.fr_team_set('00000000-0000-0000-0000-0000000000b1',array[null])$$);
+
+-- Permisos por persona: las 32 combinaciones de casillas. Cada una abre lo suyo y nada más.
+reset role;
+insert into public.fr_updates(project_id,progress,note) select id,50,'Avance' from public.fr_projects;
+insert into storage.objects(bucket_id,name) select 'fixright-obras',id||'/e.PDF' from public.fr_projects;
+insert into public.fr_login_attempts(key,failures) values('inv:PRUEBA',1);
+-- Lee y luego intenta escribir en todo. La excepción del final deshace lo que escribió.
+create function pg_temp.tries(q text) returns bigint language plpgsql as $$
+declare n bigint;
+begin
+  begin execute q; get diagnostics n=row_count; raise exception using errcode='P0099';
+  exception when sqlstate 'P0099' then return n; when insufficient_privilege then return 0; end;
+end $$;
+create function pg_temp.sees(q text) returns bigint language plpgsql as $$ declare n bigint; begin execute 'select count(*) from '||q into n; return n; end $$;
+create table pg_temp.asks(part text,q text,write boolean);
+insert into pg_temp.asks select part,'public.'||t,false from (values('clientes','fr_access'),('clientes','fr_login_attempts'),('avances','fr_updates'),('avances','fr_media'),
+  ('pagos','fr_estimates'),('pagos','fr_payments'),('sugerencias','fr_suggestions'),('inventario','fr_inventory'),('inventario','fr_warehouse')) x(part,t);
+insert into pg_temp.asks values
+  ('avances',$$storage.objects where name like '%.jpg'$$,false),('pagos',$$storage.objects where name like '%.PDF'$$,false),
+  ('clientes',$$insert into public.fr_projects(title) values('x')$$,true),('clientes',$$update public.fr_projects set title='x'$$,true),
+  ('clientes',$$update public.fr_access set name='x'$$,true),('clientes',$$delete from public.fr_access$$,true),('clientes',$$delete from public.fr_login_attempts$$,true),
+  ('avances',$$insert into public.fr_updates(project_id,progress,note) values('11111111-1111-1111-1111-111111111111',1,'x')$$,true),
+  ('avances',$$update public.fr_updates set progress=1$$,true),('avances',$$delete from public.fr_media$$,true),
+  ('avances',$$insert into public.fr_media(project_id,kind,path) values('11111111-1111-1111-1111-111111111111','photo','11111111-1111-1111-1111-111111111111/z.jpg')$$,true),
+  ('avances',$$insert into storage.objects(bucket_id,name) values('fixright-obras','11111111-1111-1111-1111-111111111111/z.mp4')$$,true),
+  ('avances',$$delete from storage.objects where name like '%.jpg'$$,true),
+  ('pagos',$$insert into public.fr_estimates(project_id,title,amount_usd) values('11111111-1111-1111-1111-111111111111','x',1)$$,true),
+  ('pagos',$$update public.fr_estimates set amount_usd=1$$,true),
+  ('pagos',$$insert into public.fr_payments(project_id,amount_usd) values('11111111-1111-1111-1111-111111111111',1)$$,true),('pagos',$$delete from public.fr_payments$$,true),
+  ('pagos',$$insert into storage.objects(bucket_id,name) values('fixright-obras','11111111-1111-1111-1111-111111111111/z.pdf')$$,true),
+  ('pagos',$$delete from storage.objects where name like '%.PDF'$$,true),
+  ('sugerencias',$$update public.fr_suggestions set reply='x'$$,true),('sugerencias',$$delete from public.fr_suggestions$$,true),
+  ('inventario',$$insert into public.fr_inventory(kind,name) values('tool','x')$$,true),('inventario',$$update public.fr_warehouse set letters=2$$,true),
+  ('inventario',$$select * from public.fr_inventory_move('33333333-3333-3333-3333-333333333333',1)$$,true);
+grant select on pg_temp.asks to authenticated;
+do $$ declare a record; begin for a in select * from pg_temp.asks where not write loop
+  if pg_temp.sees(a.q)=0 then raise exception 'Sin datos para probar: %',a.q; end if; end loop; end $$;
+create function pg_temp.check_parts(mine text[]) returns void language plpgsql as $$
+declare a record; got boolean;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  perform pg_temp.sets('00000000-0000-0000-0000-0000000000b1',mine,true);
+  perform pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
+  perform pg_temp.rows('public.fr_projects',case when mine && array['clientes','avances','pagos','sugerencias'] then 2 else 0 end);
+  for a in select * from pg_temp.asks loop
+    got:=case when a.write then pg_temp.tries(a.q) else pg_temp.sees(a.q) end>0;
+    if got<>(a.part=any(mine)) then raise exception 'Con % dio % en: %',mine,got,a.q; end if;
+  end loop;
+end $$;
+set role authenticated;
+select pg_temp.check_parts(array(select p from unnest(array['clientes','avances','pagos','sugerencias','inventario']) with ordinality u(p,i) where n & (1<<(i-1)::int)>0)) from generate_series(0,31) n;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.rows($$public.fr_team() where name='Eva' and cardinality(parts)=5$$,1);
+-- El dueño puede con todo aunque no tenga ninguna parte marcada.
+do $$ declare a record; begin for a in select * from pg_temp.asks loop
+  if (case when a.write then pg_temp.tries(a.q) else pg_temp.sees(a.q) end)=0 then raise exception 'El dueño no pudo: %',a.q; end if; end loop; end $$;
 select pg_temp.removes('00000000-0000-0000-0000-0000000000b1',true);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
 select pg_temp.rows('public.fr_projects',0);

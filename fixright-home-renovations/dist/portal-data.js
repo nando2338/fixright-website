@@ -17,6 +17,8 @@ export const MAX_FILE=50*1024*1024;
 const BUCKET='fixright-obras',KEY='fixright-portal-session';
 const TABLES={updates:'fr_updates',media:'fr_media',estimates:'fr_estimates',payments:'fr_payments',suggestions:'fr_suggestions',projects:'fr_projects',inventory:'fr_inventory',warehouse:'fr_warehouse'};
 // Places in the storage room are named like spreadsheet cells: letter for the column, number for the row.
+// What the owner can open to each person. The database keeps the same list (permisos.sql).
+export const PARTS=['clientes','avances','pagos','sugerencias','inventario'];
 export const letter=n=>String.fromCharCode(65+n);
 export const cleanSpot=text=>text.toUpperCase().replace(/[\s-]/g,'');
 export const spotFits=(spot,size)=>/^[A-Z][1-9]\d?$/.test(spot)&&spot.charCodeAt(0)-65<size.letters&&+spot.slice(1)<=size.numbers;
@@ -71,8 +73,8 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
       throw new PortalError(r.status===429?'locked':r.status===401||r.status===400?'invoice':'failed');
     },
     async signOut(){try{await raw('/auth/v1/logout?scope=local','POST',{},session?.access);}catch{}keep(null);},
-    // The administrator's own row: {owner} or nothing.
-    async role(){return (await api('/rest/v1/fr_staff?select=owner&role=eq.admin'))[0]||null;},
+    // The administrator's own row: {owner,parts} or nothing.
+    async role(){return (await api('/rest/v1/fr_staff?select=owner,parts&role=eq.admin'))[0]||null;},
     inventory:()=>api('/rest/v1/fr_inventory?select=*'),
     warehouse:async()=>(await api('/rest/v1/fr_warehouse?select=*'))[0],
     async move(item,change){
@@ -82,7 +84,8 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
     },
     team:()=>api('/rest/v1/rpc/fr_team','POST',{}),
     async removeStaff(user){if(!await api('/rest/v1/rpc/fr_team_remove','POST',{p_user:user}))throw new PortalError('failed');},
-    // A new administrator ({name,email}) or a new link for one already on the list ({user}).
+    async setParts(user,parts){if(!await api('/rest/v1/rpc/fr_team_set','POST',{p_user:user,p_parts:parts}))throw new PortalError('failed');},
+    // A new administrator ({name,email,parts}) or a new link for one already on the list ({user}).
     async staffLink(row){
       const r=await fetcher('/api/fixright-portal-staff',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await token()},body:JSON.stringify(row)}).catch(()=>{throw new PortalError('network');});
       const data=await r.json().catch(()=>({}));
@@ -191,17 +194,30 @@ export function sampleStore(tr){
     {kind:'material',name:tr('Drywall screws','Tornillos para drywall'),quantity:8,unit:tr('boxes','cajas'),minimum:2,location:tr('Van','Camioneta'),spot:'B1',note:''},
     {kind:'material',name:tr('White wall paint','Pintura blanca de pared'),quantity:4.5,unit:tr('gallons','galones'),minimum:2,location:'',spot:'B3',note:tr('Satin','Satinada')}
   ].map((item,i)=>({unit:'',minimum:null,spot:'',status:'available',...item,id:'item-'+i}));
+  const people=()=>[
+    {user_id:'boss',name:tr('You','Tú'),email:'dueno@example.com',owner:true,entered:true,parts:[]},
+    {user_id:'site',name:tr('Site lead (sample)','Encargado de obra (ejemplo)'),email:'obra@example.com',owner:false,entered:true,parts:['avances','inventario']},
+    {user_id:'office',name:tr('Office (sample)','Oficina (ejemplo)'),email:'oficina@example.com',owner:false,entered:true,parts:['clientes','pagos','sugerencias']}
+  ];
+  let members=people(),as=null; // as: whose screen the owner is trying out
   let all=make(),items=stock(),size={id:true,letters:6,numbers:6};
-  const copy=p=>arrange(structuredClone(p));
+  // Like the database, it leaves out what the person being tried out cannot open.
+  const hidden={clientes:{access:null},avances:{updates:[],media:[]},pagos:{estimates:[],payments:[]},sugerencias:{suggestions:[]}};
+  const copy=p=>arrange(Object.assign(structuredClone(p),...Object.keys(hidden).filter(x=>staff&&as&&!as.parts.includes(x)).map(x=>structuredClone(hidden[x]))));
   const owner=row=>all.find(p=>p.id===row.project_id);
   return {
     demo:true,
     get staff(){return staff;},
-    view(asStaff){staff=asStaff;},
-    translate(){all=make();items=stock();},
+    get as(){return as;},
+    view(asStaff,person=null){staff=asStaff;as=person;},
+    translate(){all=make();items=stock();members=people();as=null;},
     signedIn:()=>true,
     signOut:async()=>{},
-    role:async()=>staff?{owner:false}:null,
+    role:async()=>{const m=members.find(m=>as?m.user_id===as.user_id:m.owner);return staff?{owner:m.owner,parts:[...m.parts]}:null;},
+    team:async()=>structuredClone(members),
+    async setParts(user,parts){members.find(m=>m.user_id===user).parts=parts;},
+    async removeStaff(user){members=members.filter(m=>m.user_id!==user);},
+    async staffLink(row){if(!row.user)members.push({...row,user_id:id(),owner:false,entered:false});return 'ejemplo';},
     inventory:async()=>staff?structuredClone(items):[],
     warehouse:async()=>({...size}),
     async move(item,change){const row=items.find(x=>x.id===item.id);row.quantity=Math.max(row.quantity+change,0);return {...row};},

@@ -1,8 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {cleanStaff} from '../netlify/lib/portal-staff.mjs';
 import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
 import {createHandler as staffHandler} from '../netlify/functions/fixright-portal-staff.mjs';
-import {totals,arrange,isLow,cleanSpot,spotFits,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
+import {totals,arrange,isLow,PARTS,cleanSpot,spotFits,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
 const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
 const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k],url='https://x.supabase.co';
 const enter=(handler,{body={invoice:' FR-1024 ',phone4:'4821'},origin=site,context={ip:'203.0.113.9'}}={})=>handler(new Request(site+'/api/fixright-portal-login',{method:'POST',headers:{origin},body:JSON.stringify(body)}),context);
@@ -64,6 +66,9 @@ test('the sample shows a client one project and the team all of them',async()=>{
   const s=sampleStore(a=>a);
   assert.equal((await s.projects()).length,1);assert.equal(await s.project('kitchen'),null);
   s.view(true);assert.equal((await s.projects()).length,2);
+  // The owner can try out the screen of someone who only has progress.
+  s.view(true,(await s.team())[1]);const [p]=await s.projects();
+  assert.deepEqual([p.progress,p.payments.length,p.estimates.length,p.access],[65,0,0,null]);
 });
 test('materials warn when they run out or reach their minimum, and tools never do',()=>{
   const low=(quantity,minimum,kind='material')=>isLow({kind,quantity,minimum});
@@ -100,21 +105,27 @@ async function invite(body,{team=[boss,helper],users=200,staff=201,token='caller
   return {status:r.status,data:await r.json(),calls};
 }
 test('the owner gets a password link for a new administrator and for one already added',async()=>{
-  const a=await invite({name:' Eva ',email:'EVA@Example.com '});
+  const a=await invite({name:' Eva ',email:'EVA@Example.com ',parts:['pagos','avances','pagos']});
   assert.deepEqual([a.status,a.data],[200,{status:'ok',token:'hash'}]);
   assert.equal(a.calls[0].auth,'Bearer caller');
-  assert.deepEqual(a.calls.find(c=>c.path.endsWith('fr_staff')).body,{user_id:client,name:'Eva',role:'admin'});
+  assert.deepEqual(a.calls.find(c=>c.path.endsWith('fr_staff')).body,{user_id:client,name:'Eva',role:'admin',parts:['avances','pagos']});
   assert.deepEqual(a.calls.at(-1).body,{type:'recovery',email:'eva@example.com'});
   const b=await invite({user:helper.user_id});
   assert.equal(b.status,200);assert.deepEqual(b.calls.map(c=>c.path.split('/').pop()),['fr_team','generate_link']);
 });
 test('nobody else can create administrators, and the owner’s own account gets no link',async()=>{
-  const person={name:'Eva',email:'eva@example.com'};
-  for(const [body,options,status,calls] of [[person,{team:[]},403,1],[person,{team:null},401,1],[person,{token:''},401,0],[person,{origin:'https://other.test'},403,0],[{user:boss.user_id},{},400,1],[{user:client},{},400,1],[{user:'x'},{},400,0],[{name:'',email:'eva@example.com'},{},400,0],[{name:'Eva',email:'eva'},{},400,0],[person,{users:422},409,2]]){
+  const person={name:'Eva',email:'eva@example.com',parts:['avances']};
+  for(const [body,options,status,calls] of [[person,{team:[]},403,1],[person,{team:null},401,1],[person,{token:''},401,0],[person,{origin:'https://other.test'},403,0],[{user:boss.user_id},{},400,1],[{user:client},{},400,1],[{user:'x'},{},400,0],[{...person,name:''},{},400,0],[{...person,email:'eva'},{},400,0],[{...person,parts:[]},{},400,0],[{...person,parts:undefined},{},400,0],[{...person,parts:['avances','todo']},{},400,0],[person,{users:422},409,2]]){
     const r=await invite(body,options);assert.equal(r.status,status);assert.equal(r.calls.length,calls);
   }
   const failed=await invite(person,{staff:500});
   assert.equal(failed.status,502);assert.deepEqual([failed.calls.at(-1).method,failed.calls.at(-1).path],['DELETE','/auth/v1/admin/users/'+client]);
+});
+test('the page, the invitation and the database name the same parts',async()=>{
+  const list=text=>[...text.matchAll(/'(\w+)'/g)].map(m=>m[1]);
+  const sql=await readFile(new URL('../fixright-home-renovations/supabase/permisos.sql',import.meta.url),'utf8');
+  assert.deepEqual(list(sql.match(/check\(parts <@ array\[(.*?)\]/)[1]),PARTS);
+  assert.deepEqual(cleanStaff({name:'Eva',email:'eva@example.com',parts:PARTS}).parts,PARTS);
 });
 test('an invitation is used once even if the first password is rejected',async()=>{
   const box={},storage={getItem:()=>null,setItem:(k,v)=>{box.v=v;},removeItem:()=>{}},seen=[];let weak=true;
