@@ -49,7 +49,10 @@ Lo más reciente va arriba.
   búsqueda gasta dos o tres créditos de los 3,000 gratis al día.
 - Las sugerencias también salen en el chat cuando pregunta la dirección. El formulario avisa
   mientras busca y cuando no encuentra nada, y pide al navegador que no ponga su propia lista
-  encima. Probado en una copia local con respuestas simuladas, en español e inglés.
+  encima. Probado en una copia local con respuestas simuladas, en español e inglés, y en la
+  vista previa de Netlify con el servicio real: la dirección que fallaba salió en 12 de 12
+  intentos, en el formulario y en el chat. Pendiente: con muy pocas letras de la calle
+  todavía puede no salir nada.
 
 ### 23 de diciembre de 2026
 
