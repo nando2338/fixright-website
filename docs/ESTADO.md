@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 24 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 25 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -16,7 +16,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
-| Portal de clientes ("Mi obra") | Publicado, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
+| Portal de clientes ("Mi obra") | Publicado. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Inventario de herramientas y materiales | Publicado dentro del portal (`portal.html#inventario`), solo para administradores. Las tablas ya están en Supabase. |
 | Permisos por persona en el portal | Publicado. El dueño marca en "Personas con acceso" qué partes abre cada una y lo cambia cuando quiera. La base de datos lo hace cumplir. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
@@ -44,6 +44,12 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 ## Historial
 
 Lo más reciente va arriba.
+
+### 25 de diciembre de 2026
+
+- A pedido del dueño se quitó "Ver una obra de ejemplo" de la entrada de "Mi obra". La dirección
+  `portal.html?ejemplo` sigue sirviendo para probar cambios, sin enlace desde la página.
+  Revisado en Chromium: la entrada de clientes y la del equipo, en español e inglés.
 
 ### 24 de diciembre de 2026
 
