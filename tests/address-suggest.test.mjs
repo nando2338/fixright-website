@@ -19,6 +19,12 @@ test('one address written in several ways is shown once, with its ZIP',()=>{
   assert.equal(toSuggestions('1280 peach',[place(),place({postcode:'30361'})]).length,2);
 });
 test('short or number-only text is not looked up',()=>{assert.equal(cleanQuery('12 P'),'');assert.equal(cleanQuery('12345'),'');assert.equal(cleanQuery(7),'');assert.equal(cleanQuery(' 12  Oak '),'12 Oak');});
+test('when only towns or shops match, streets are searched without the house number',async()=>{
+  const urls=[];
+  const fetcher=async u=>{const p=new URL(u).searchParams;urls.push(p);return Response.json({results:p.get('type')==='street'?[place({street:'McEver Road',city:'Flowery Branch',housenumber:undefined})]:[{city:'McDonough',state_code:'GA'}]});};
+  const r=await (await call(createHandler({readEnv:()=>'k',fetcher}),'6000 Mc')).json();
+  assert.equal(r.suggestions[0].street,'6000 McEver Road');assert.equal(urls.length,2);assert.equal(urls[1].get('text'),'Mc');
+});
 test('the endpoint is off without a key, rejects other sites and hides failures',async()=>{
   let urls=[];
   const fetcher=async u=>{urls.push(new URL(u));return Response.json({results:[place()]});};

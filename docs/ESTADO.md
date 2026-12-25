@@ -9,7 +9,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | --- | --- |
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
 | Formulario de visitas y estimados | Publicado. Visitas y estimados piden fecha. Si el cliente elige una hora exacta, la cita entra en Google Calendar y el equipo recibe el aviso. Con "Cualquier horario disponible" solo llega la solicitud y el equipo pone la hora. |
-| Sugerencias de dirección | Programadas en el formulario de visitas y estimados, el único del sitio que pide una dirección. La clave está en Netlify (`FIXRIGHT_GEOAPIFY_KEY`). Sin ella, o si el servicio falla, la dirección se escribe a mano como siempre. |
+| Sugerencias de dirección | Salen en el formulario de visitas y estimados, y en el chat de Luna y Toby cuando pregunta la dirección. Solo buscan en el área metropolitana de Atlanta. La clave está en Netlify (`FIXRIGHT_GEOAPIFY_KEY`). Sin ella, o si el servicio falla, la dirección se escribe a mano como siempre. |
 | Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. Confirma sin consultar: cocinas, baños, sótanos, pisos y cerámica, pintura y drywall, papel tapiz, molduras, puertas y clósets. |
 | Trabaja con nosotros | El formulario de "Nosotros" (`about.html#trabaja`) envía la solicitud a Netlify como `fixright-work-applications`, con hasta cinco fotos. Cada solicitud llega al correo del negocio. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
@@ -39,6 +39,15 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 ## Historial
 
 Lo más reciente va arriba.
+
+### 24 de diciembre de 2026
+
+- Al dueño no le salieron las sugerencias de dirección al agendar una visita. En su Chrome,
+  el formulario publicado sí las mostró, así que la causa no está confirmada. Se corrigió lo
+  que podía impedirlo: ahora también salen en el chat cuando pregunta la dirección (antes no),
+  basta con menos letras ("6000 Mc"), se da prioridad a la zona de Atlanta y se pide al
+  navegador que no ponga su propia lista encima. Probado en una copia local con respuestas
+  simuladas, en español e inglés.
 
 ### 23 de diciembre de 2026
 

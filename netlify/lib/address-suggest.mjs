@@ -1,5 +1,6 @@
 // Address suggestions for the estimate form, from Geoapify (OpenStreetMap and open address data).
-const GEORGIA='rect:-85.61,30.35,-80.75,35.01',ATLANTA='proximity:-84.388,33.749';
+// Metro Atlanta, from Cartersville and Gainesville to Griffin and Athens.
+const AREA='rect:-85.3,33.05,-83.3,34.6',ATLANTA='proximity:-84.388,33.749';
 const text=(v,n)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
 export const cleanQuery=v=>{const q=text(v,120);return q.length>=4&&/\p{L}{2}/u.test(q)?q:'';};
 const DIRECTIONS={north:'n',south:'s',east:'e',west:'w',northeast:'ne',northwest:'nw',southeast:'se',southwest:'sw'};
@@ -22,8 +23,15 @@ export function toSuggestions(query,results){
   return all.filter(s=>s.zip||!known.has(placeKey(s))).slice(0,5);
 }
 export async function suggest(query,key,fetcher=fetch){
-  const url='https://api.geoapify.com/v1/geocode/autocomplete?'+new URLSearchParams({text:query,filter:GEORGIA,bias:ATLANTA,lang:'en',limit:'10',format:'json',apiKey:key});
-  const r=await fetcher(url,{signal:AbortSignal.timeout(4000)});
-  if(!r.ok)throw Error('address service '+r.status);
-  return toSuggestions(query,(await r.json()).results);
+  const search=async params=>{
+    const url='https://api.geoapify.com/v1/geocode/autocomplete?'+new URLSearchParams({filter:AREA,bias:ATLANTA,lang:'en',limit:'20',format:'json',apiKey:key,...params});
+    const r=await fetcher(url,{signal:AbortSignal.timeout(4000)});
+    if(!r.ok)throw Error('address service '+r.status);
+    return toSuggestions(query,(await r.json()).results);
+  };
+  const found=await search({text:query});
+  if(found.length)return found;
+  // With few letters the service answers with towns or shops: look for streets alone.
+  const street=query.replace(/^\d+[a-z]?\s+/i,'');
+  return street.length>1?search({text:street,type:'street'}):found;
 }
