@@ -47,7 +47,10 @@ Lo más reciente va arriba.
   su propia contraseña. Solo el dueño puede hacerlo, y nadie puede quitarlo a él.
   - Probado: pruebas automáticas, permisos en un PostgreSQL temporal y las pantallas en tamaño
     de teléfono con respuestas simuladas.
-  - Sin probar: el recorrido completo con el Supabase real.
+  - En Supabase se ejecutó `administradores.sql`; la cuenta del dueño quedó marcada como tal.
+  - Probado en la vista previa con el Supabase real y un administrador inventado, ya borrado:
+    creó su contraseña con el enlace, entró y vio las obras. No pudo agregar administradores ni
+    quitar al dueño. El enlace no sirvió dos veces. Al quitarle el acceso dejó de entrar.
 - Se construyó la plataforma para clientes en "Mi obra" (`portal.html`), a pedido del
   dueño: avances con porcentaje, fotos, videos, estimados, pagos, balance y sugerencias
   con respuesta. El equipo usa la misma página para cargar la información y dar acceso.
