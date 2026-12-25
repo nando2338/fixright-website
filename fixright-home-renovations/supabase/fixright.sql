@@ -1,5 +1,5 @@
 -- Portal de clientes de FixRight ("Mi obra").
--- Ejecutar una sola vez en un proyecto de Supabase vacío y exclusivo de FixRight.
+-- Ejecutar una sola vez en el proyecto de Supabase de FixRight.
 -- Pasos completos: docs/portal-clientes.md
 begin;
 create schema if not exists fr_private;

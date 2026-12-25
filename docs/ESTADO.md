@@ -29,8 +29,8 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
    un borrador que no debe usarse con clientes, y Luna dice que la fecha está
    "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
-4. **Portal de clientes:** crear el proyecto de Supabase y seguir
-   [portal-clientes.md](portal-clientes.md). Antes de dar acceso a un cliente real,
+4. **Portal de clientes:** conectar el proyecto de Supabase que FixRight ya tiene, con
+   los pasos de [portal-clientes.md](portal-clientes.md). Antes de dar acceso a un cliente real,
    probar con dos cuentas de prueba que cada una vea solo su obra.
 5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.

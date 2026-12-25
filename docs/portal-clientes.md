@@ -17,7 +17,9 @@ sigue en `portal.html?ejemplo`.
 
 ## Conectar Supabase
 
-1. Crear un proyecto de Supabase **exclusivo** de FixRight (no usar el de otra app).
+1. Usar el proyecto que ya existe en la organización "FixRight Home Renovations LLC" de
+   Supabase. Revisado el 24 de diciembre: plan gratis, sin usuarios y con una sola tabla,
+   `fixright_booking_slots`, vacía, que no choca con las del portal.
 2. En SQL Editor, ejecutar una vez `fixright-home-renovations/supabase/fixright.sql`.
 3. En Authentication:
    - Apagar el registro libre ("Allow new users to sign up"). Solo se entra con enlace.
