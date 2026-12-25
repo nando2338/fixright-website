@@ -70,13 +70,12 @@ main .block{margin-top:42px}.utility{justify-content:center}.utility a:first-of-
 .phone-fab{padding:0 14px;font-size:16px;gap:7px}
 }
 #contactBox{padding:26px;width:min(440px,94vw);max-height:85dvh}
-#contactBox a,.portalLinks a,.outbound a,.outbound button,#portal button{display:block;background:#102b40;color:white;padding:14px 16px;border-radius:8px;text-decoration:none;font-size:16px;margin:10px 0;font-weight:650}
-#contactBox a:first-of-type,.portalLinks a:first-child{background:#f3c572;color:#102b40}
+#contactBox a,.outbound a,.outbound button{display:block;background:#102b40;color:white;padding:14px 16px;border-radius:8px;text-decoration:none;font-size:16px;margin:10px 0;font-weight:650}
+#contactBox a:first-of-type{background:#f3c572;color:#102b40}
 #contactBox button{margin:0;padding:5px 12px}
 #contactBox h2{font:32px Georgia;margin:0 0 20px}
 #contactBox small{display:block;margin-top:6px;font-weight:400}
-#contactBox a:hover,.portalLinks a:hover{outline:2px solid #ca9037}
-#portal{max-width:680px;margin:auto}
+#contactBox a:hover{outline:2px solid #ca9037}
 .outbound{white-space:pre-line;overflow-wrap:anywhere}
 .outbound img{object-fit:cover;width:88px;height:88px;margin:4px}
 .services-photo{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px}

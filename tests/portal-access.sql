@@ -1,0 +1,80 @@
+-- Prueba de aislamiento del portal. La ejecuta tests/portal-access.sh en una base temporal.
+\set ON_ERROR_STOP on
+insert into auth.users(id) values('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-0000000000c1'),('00000000-0000-0000-0000-0000000000c2'),('00000000-0000-0000-0000-0000000000ff');
+insert into public.fr_staff(user_id) values('00000000-0000-0000-0000-00000000000a');
+create function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.jwt.claim.sub',u,false) $$;
+create function pg_temp.denied(q text) returns void language plpgsql as $$
+declare n bigint;
+begin
+  begin execute q; get diagnostics n=row_count;
+  exception when insufficient_privilege or check_violation or foreign_key_violation then return; end;
+  if n>0 then raise exception 'Debió negarse: %',q; end if;
+end $$;
+create function pg_temp.rows(q text,want bigint) returns void language plpgsql as $$
+declare n bigint; begin execute 'select count(*) from '||q into n; if n<>want then raise exception '% devolvió % filas, se esperaban %',q,n,want; end if; end $$;
+
+-- El equipo crea dos obras completas.
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.fr_projects(id,title) values('11111111-1111-1111-1111-111111111111','Obra 1'),('22222222-2222-2222-2222-222222222222','Obra 2');
+insert into public.fr_updates(id,project_id,progress,note) select gen_random_uuid(),id,40,'Avance' from public.fr_projects;
+insert into public.fr_media(project_id,kind,path) select id,'photo',id||'/a.jpg' from public.fr_projects;
+insert into public.fr_estimates(project_id,title,amount_usd,status) select id,'Estimado',1000,'approved' from public.fr_projects;
+insert into public.fr_payments(project_id,amount_usd) select id,250 from public.fr_projects;
+insert into storage.objects(bucket_id,name) select 'fixright-obras',id||'/a.jpg' from public.fr_projects;
+-- Una foto no puede colgar del avance de otra obra.
+select pg_temp.denied($$insert into public.fr_media(project_id,update_id,kind,path) select '22222222-2222-2222-2222-222222222222',id,'photo','22222222-2222-2222-2222-222222222222/b.jpg' from public.fr_updates where project_id='11111111-1111-1111-1111-111111111111'$$);
+-- Ni siquiera el equipo da accesos desde el navegador: eso pasa por Netlify.
+select pg_temp.denied($$insert into public.fr_members(project_id,user_id,email) values('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-0000000000c1','x')$$);
+set role service_role;
+insert into public.fr_members(project_id,user_id,email) values('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-0000000000c1','c1@example.com'),('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-0000000000c2','c2@example.com');
+
+-- El cliente 2 deja una sugerencia que el cliente 1 no debe ver.
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+insert into public.fr_suggestions(project_id,body) values('22222222-2222-2222-2222-222222222222','Privada');
+
+-- El cliente 1 ve solo su obra y solo puede escribir sugerencias en ella.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+insert into public.fr_suggestions(project_id,body) values('11111111-1111-1111-1111-111111111111','Hola');
+select pg_temp.rows('public.'||t,1) from unnest(array['fr_projects','fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
+select pg_temp.rows('public.'||t||$$ where project_id='22222222-2222-2222-2222-222222222222'$$,0) from unnest(array['fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
+select pg_temp.rows('storage.objects',1);
+select pg_temp.rows('public.fr_staff',0);
+select pg_temp.denied(q) from unnest(array[
+  $$insert into public.fr_suggestions(project_id,body) values('22222222-2222-2222-2222-222222222222','x')$$,
+  $$insert into public.fr_suggestions(project_id,body,status) values('11111111-1111-1111-1111-111111111111','x','accepted')$$,
+  $$update public.fr_suggestions set reply='x'$$,
+  $$delete from public.fr_suggestions$$,
+  $$insert into public.fr_payments(project_id,amount_usd) values('11111111-1111-1111-1111-111111111111',999)$$,
+  $$update public.fr_payments set amount_usd=999$$,
+  $$delete from public.fr_payments$$,
+  $$update public.fr_estimates set status='declined'$$,
+  $$update public.fr_estimates set amount_usd=1$$,
+  $$update public.fr_projects set title='x'$$,
+  $$insert into public.fr_projects(title) values('x')$$,
+  $$insert into public.fr_updates(project_id,progress,note) values('11111111-1111-1111-1111-111111111111',1,'x')$$,
+  $$delete from public.fr_media$$,
+  $$insert into public.fr_members(project_id,user_id,email) values('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-0000000000c1','x')$$,
+  $$insert into public.fr_staff(user_id) values('00000000-0000-0000-0000-0000000000c1')$$,
+  $$insert into storage.objects(bucket_id,name) values('fixright-obras','11111111-1111-1111-1111-111111111111/x.jpg')$$,
+  $$delete from storage.objects$$]) q;
+
+-- Una cuenta sin obra no ve nada; sin sesión no hay ni permiso de lectura.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ff');
+select pg_temp.rows('public.'||t,0) from unnest(array['fr_staff','fr_projects','fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
+select pg_temp.rows('storage.objects',0);
+set role anon;
+select pg_temp.as_user('');
+select pg_temp.denied('select * from public.'||t) from unnest(array['fr_staff','fr_projects','fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
+
+-- El equipo ve las dos obras y contesta.
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.rows('public.fr_projects',2);
+select pg_temp.rows('public.fr_suggestions',2);
+update public.fr_suggestions set status='accepted',reply='Ok';
+delete from public.fr_updates;
+select pg_temp.rows('public.fr_media',2);
+reset role;
+\echo AISLAMIENTO OK

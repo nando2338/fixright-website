@@ -42,10 +42,12 @@ Actualiza `docs/ESTADO.md` en el mismo pull request que el cambio:
 | Avisos de llamadas de Luna | `netlify/functions/fixright-luna-alert.mjs`, `netlify/lib/luna-alert.mjs` |
 | Visitas pedidas en el chat | `netlify/lib/chat-visit.mjs` |
 | Citas en Google Calendar (encendidas en producción) | `netlify/functions/fixright-booking.mjs`, `netlify/lib/booking*.mjs`, `netlify/lib/request-delivery.mjs` |
+| Portal de clientes ("Mi obra") | `fixright-home-renovations/dist/portal*`, `netlify/functions/fixright-portal-access.mjs`, `netlify/lib/portal-access.mjs`, [docs/portal-clientes.md](docs/portal-clientes.md) |
 | Base de datos (SQL) | `fixright-home-renovations/supabase/` |
 | Voz y guion telefónico de Luna | Retell, fuera de este repositorio |
 | Claves y variables | Netlify, fuera de este repositorio |
 
 ## Pruebas
 
-`node --test tests/*.mjs`
+`npm install` y `node --test tests/*.mjs`. Si cambias el SQL del portal, también
+`bash tests/portal-access.sh` (necesita PostgreSQL instalado; usa una base temporal).

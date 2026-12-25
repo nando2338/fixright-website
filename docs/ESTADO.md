@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 23 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 24 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -16,7 +16,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
-| Portal de clientes ("Mi obra") | Solo muestra datos de ejemplo. Falta conectarlo a Supabase. |
+| Portal de clientes ("Mi obra") | Construido, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. **Falta conectarlo a Supabase**: hoy nadie puede entrar ni se guarda nada. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -29,8 +29,9 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
    un borrador que no debe usarse con clientes, y Luna dice que la fecha está
    "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
-4. **Portal de clientes:** conectar Supabase y probar que cada cliente vea solo
-   su obra, antes de dar acceso.
+4. **Portal de clientes:** crear el proyecto de Supabase y seguir
+   [portal-clientes.md](portal-clientes.md). Antes de dar acceso a un cliente real,
+   probar con dos cuentas de prueba que cada una vea solo su obra.
 5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
 
@@ -39,6 +40,21 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 ## Historial
 
 Lo más reciente va arriba.
+
+### 24 de diciembre de 2026
+
+- Se construyó la plataforma para clientes en "Mi obra" (`portal.html`), a pedido del
+  dueño: avances con porcentaje, fotos, videos, estimados, pagos, balance y sugerencias
+  con respuesta. El equipo usa la misma página para cargar la información y dar acceso.
+  El balance es la suma de los estimados aprobados menos los pagos. No cobra en línea.
+  Reemplaza las pantallas simuladas de cliente, invitado, equipo y administración de
+  `demo.html`. Por ahora todo el equipo tiene los mismos permisos.
+  - Probado en una copia local con la obra de ejemplo: vista del cliente en tamaño de
+    teléfono, en español e inglés, y vista del equipo en computadora, en español. Las reglas
+    de acceso se probaron en un PostgreSQL temporal: cada cliente vio solo su obra y no
+    pudo cambiar pagos, estimados ni avances.
+  - Sin probar: la conexión con un proyecto real de Supabase, la subida real de archivos y
+    los enlaces de acceso.
 
 ### 23 de diciembre de 2026
 
