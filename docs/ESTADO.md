@@ -42,13 +42,14 @@ Lo más reciente va arriba.
 
 ### 24 de diciembre de 2026
 
-- Al dueño no le salieron las sugerencias de dirección al agendar una visita. En su Chrome,
-  el formulario publicado sí las mostró, así que la causa no está confirmada. Se corrigió lo
-  que podía impedirlo: ahora también salen en el chat cuando pregunta la dirección (antes no),
-  basta con menos letras ("6000 Mc"), se da prioridad a la zona de Atlanta y se pide al
-  navegador que no ponga su propia lista encima. El formulario avisa mientras busca y cuando
-  no encuentra nada, y ya funciona en navegadores más viejos. Probado en una copia local con respuestas
-  simuladas, en español e inglés.
+- Al dueño no le salieron las sugerencias de dirección en el formulario. Causa: la búsqueda
+  de autocompletar de Geoapify a veces tarda o responde vacío aunque tenga la dirección; se
+  repitió el fallo en la página real con la misma dirección. Ahora se consultan a la vez
+  esa búsqueda y la normal de Geoapify, y solo en el área metropolitana de Atlanta. Cada
+  búsqueda gasta dos o tres créditos de los 3,000 gratis al día.
+- Las sugerencias también salen en el chat cuando pregunta la dirección. El formulario avisa
+  mientras busca y cuando no encuentra nada, y pide al navegador que no ponga su propia lista
+  encima. Probado en una copia local con respuestas simuladas, en español e inglés.
 
 ### 23 de diciembre de 2026
 

@@ -58,14 +58,14 @@ function attach({input,place,queryOf,choose,className='',filled=()=>false,hints=
     const key=query.toLowerCase();
     if(cache.has(key)){show(cache.get(key));return;}
     if(!items.length)tell(t('Searching addresses…','Buscando direcciones…'));
-    const mine=++version,controller=new AbortController(),limit=setTimeout(()=>controller.abort(),9000);
+    const mine=++version,controller=new AbortController(),limit=setTimeout(()=>controller.abort(),12000);
     try{
       const r=await fetch('/api/fixright-address',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query}),signal:controller.signal});
       if(r.status===503||r.status===404)off=true;
       if(!r.ok)throw Error();
       const found=(await r.json()).suggestions;
       if(!Array.isArray(found))throw Error();
-      failures=0;cache.set(key,found);
+      failures=0;if(found.length)cache.set(key,found);
       if(mine===version&&document.activeElement===input)show(found);
     }catch{
       if(++failures>=3)off=true;

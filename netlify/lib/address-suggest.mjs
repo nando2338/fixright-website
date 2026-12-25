@@ -20,18 +20,27 @@ export function toSuggestions(query,results){
     if(zip)known.add(place);
   }
   // Drop the version without a ZIP when the same address is listed with one.
-  return all.filter(s=>s.zip||!known.has(placeKey(s))).slice(0,5);
+  const typedStreet=query.toLowerCase().replace(/^\d+[a-z]?\s+/,'').split(',')[0],matches=s=>s.street.toLowerCase().replace(/^\d+[a-z]?\s+/,'').startsWith(typedStreet)?0:1;
+  return all.filter(s=>s.zip||!known.has(placeKey(s))).sort((a,b)=>matches(a)-matches(b)).slice(0,5);
 }
-export async function suggest(query,key,fetcher=fetch){
-  const search=async params=>{
-    const url='https://api.geoapify.com/v1/geocode/autocomplete?'+new URLSearchParams({filter:AREA,bias:ATLANTA,lang:'en',limit:'20',format:'json',apiKey:key,...params});
-    const r=await fetcher(url,{signal:AbortSignal.timeout(4000)});
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+export async function suggest(query,key,fetcher=fetch,patience=1500){
+  const search=async(path,params)=>{
+    const url='https://api.geoapify.com/v1/geocode/'+path+'?'+new URLSearchParams({filter:AREA,bias:ATLANTA,lang:'en',limit:'20',format:'json',apiKey:key,...params});
+    const r=await fetcher(url,{signal:AbortSignal.timeout(5000)});
     if(!r.ok)throw Error('address service '+r.status);
-    return toSuggestions(query,(await r.json()).results);
+    const {results}=await r.json();
+    return Array.isArray(results)?results:[];
   };
-  const found=await search({text:query});
-  if(found.length)return found;
-  // With few letters the service answers with towns or shops: look for streets alone.
-  const street=query.replace(/^\d+[a-z]?\s+/i,'');
-  return street.length>1?search({text:street,type:'street'}):found;
+  // Autocomplete is sometimes slow or misses a complete address that the plain search finds, so ask both.
+  // Once one of them has addresses, the other gets a little longer.
+  const found=[[],[]];let failed=0;
+  const asked=['search','autocomplete'].map((path,i)=>search(path,{text:query}).then(r=>{found[i]=r;},()=>{failed++;}));
+  const useful=asked.map(p=>p.then(()=>toSuggestions(query,found.flat()).length?null:new Promise(()=>{})));
+  await Promise.race([Promise.all(asked),Promise.race(useful).then(()=>pause(patience))]);
+  let list=toSuggestions(query,found.flat());
+  // With few letters both answer with towns or shops: look for streets alone.
+  const typed=query.replace(/^\d+[a-z]?\s+/i,'');
+  if(!list.length&&typed.length>1)list=toSuggestions(query,await search('autocomplete',{text:typed,type:'street'}).catch(e=>{if(failed===2)throw e;return [];}));
+  return list;
 }

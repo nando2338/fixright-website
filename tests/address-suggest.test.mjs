@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanQuery,toSuggestions} from '../netlify/lib/address-suggest.mjs';
+import {cleanQuery,suggest,toSuggestions} from '../netlify/lib/address-suggest.mjs';
 import {createHandler} from '../netlify/functions/fixright-address.mjs';
 const place=(x={})=>({street:'Peachtree Street Northeast',city:'Atlanta',state_code:'GA',postcode:'30309',housenumber:'1280',...x});
 const call=(handler,query,origin='https://fixrightga.com')=>handler(new Request('https://fixrightga.com/api/fixright-address',{method:'POST',headers:{origin},body:JSON.stringify({query})}));
@@ -23,7 +23,16 @@ test('when only towns or shops match, streets are searched without the house num
   const urls=[];
   const fetcher=async u=>{const p=new URL(u).searchParams;urls.push(p);return Response.json({results:p.get('type')==='street'?[place({street:'McEver Road',city:'Flowery Branch',housenumber:undefined})]:[{city:'McDonough',state_code:'GA'}]});};
   const r=await (await call(createHandler({readEnv:()=>'k',fetcher}),'6000 Mc')).json();
-  assert.equal(r.suggestions[0].street,'6000 McEver Road');assert.equal(urls.length,2);assert.equal(urls[1].get('text'),'Mc');
+  assert.equal(r.suggestions[0].street,'6000 McEver Road');assert.equal(urls.length,3);assert.equal(urls[2].get('text'),'Mc');
+});
+test('an address that only one of the two searches finds is still suggested',async()=>{
+  for(const good of ['search','autocomplete'])for(const other of ['empty','error','slow']){
+    const fetcher=async u=>new URL(u).pathname.endsWith('/'+good)?Response.json({results:[place()]}):other==='empty'?Response.json({results:[]}):other==='error'?new Response('',{status:500}):new Promise(()=>{});
+    assert.equal((await suggest('1280 Peachtree Street','k',fetcher,5)).length,1,good+' '+other);
+  }
+});
+test('streets that start as typed come first',()=>{
+  assert.equal(toSuggestions('1280 peach',[place({street:'Oak Street'}),place()])[0].street,'1280 Peachtree Street Northeast');
 });
 test('the endpoint is off without a key, rejects other sites and hides failures',async()=>{
   let urls=[];
