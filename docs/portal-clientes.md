@@ -2,7 +2,7 @@
 
 Vive en `https://fixrightga.com/portal.html`. Mientras `portal-config.js` esté vacío,
 muestra una obra inventada que no guarda nada. Con Supabase conectado, el ejemplo
-sigue en `portal.html?ejemplo`.
+sigue en `portal.html?ejemplo`, sin ningún enlace que lleve allí: solo sirve para probar.
 
 ## Cómo funciona
 

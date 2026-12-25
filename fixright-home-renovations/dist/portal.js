@@ -112,7 +112,6 @@ function login(){
       {name:'phone4',label:txt('Last 4 digits of your phone','Últimos 4 números de tu teléfono'),required:true,inputMode:'numeric',pattern:'[0-9]{4}',maxLength:4,autocomplete:'off',title:'1234'}
     ],async v=>{await store.clientSignIn(v.invoice,v.phone4);await route();},txt('See my project','Ver mi obra')),
     !team&&h('p',{},txt('Cannot get in? Call us at ','¿No puedes entrar? Llámanos al '),h('a',{href:'tel:+17869567489'},'(786) 956-7489')),
-    h('p',{},h('a',{href:'portal.html?ejemplo'},txt('See a sample project','Ver una obra de ejemplo'))),
     h('p',{},team?h('a',{href:'#'},txt('I am a client','Soy cliente')):h('a',{href:'#equipo'},txt('FixRight team','Equipo FixRight'))));
 }
 function topBar(){
