@@ -48,7 +48,9 @@ Lo más reciente va arriba.
   (`portal.html#inventario`), con un botón en la lista de clientes. De cada herramienta guarda
   cantidad, estado, dónde está o quién la tiene y una nota. De cada material, cantidad, en qué
   se cuenta, dónde está y desde qué cantidad hay que comprar más; "Por comprar" muestra los que
-  llegaron a ese punto. Los perfiles de empleados quedan para después (lo pidió el dueño).
+  llegaron a ese punto. El dueño pidió además posiciones como en una hoja de cálculo (A1, B3):
+  "Almacén" es una cuadrícula donde se toca una posición para ver qué hay o agregar algo. Empieza
+  de A1 a F6 y el tamaño se cambia en el portal. Los perfiles de empleados quedan para después (lo pidió el dueño).
   - Probado: pruebas automáticas; permisos en un PostgreSQL temporal (un cliente, un empleado y
     alguien sin sesión no ven ni cambian nada); y las pantallas con datos de ejemplo, en español
     en tamaño de teléfono y en inglés en computadora.

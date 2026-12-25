@@ -11,9 +11,22 @@ create table public.fr_inventory(
   minimum numeric(12,2) check(minimum>=0),
   status text not null default 'available' check(status in ('available','in_use','repair','lost')),
   location text not null default '' check(length(location)<=140),
+  -- Posición en el almacén, como en una hoja de cálculo: A1, B3... Vacía si no tiene.
+  spot text not null default '' check(spot ~ '^([A-Z][1-9][0-9]?)?$'),
   note text not null default '' check(length(note)<=1000),
   created_at timestamptz not null default now()
 );
+-- Tamaño del almacén: una sola fila. Las letras son columnas y los números, filas.
+create table public.fr_warehouse(
+  id boolean primary key default true check(id),
+  letters integer not null default 6 check(letters between 1 and 26),
+  numbers integer not null default 6 check(numbers between 1 and 99)
+);
+insert into public.fr_warehouse default values;
+alter table public.fr_warehouse enable row level security;
+revoke all on public.fr_warehouse from public,anon,authenticated;
+grant select,update(letters,numbers) on public.fr_warehouse to authenticated;
+create policy staff_all on public.fr_warehouse for all to authenticated using((select fr_private.is_admin())) with check((select fr_private.is_admin()));
 alter table public.fr_inventory enable row level security;
 revoke all on public.fr_inventory from public,anon,authenticated;
 grant select,insert,update,delete on public.fr_inventory to authenticated;

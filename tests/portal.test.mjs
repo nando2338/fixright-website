@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
 import {createHandler as staffHandler} from '../netlify/functions/fixright-portal-staff.mjs';
-import {totals,arrange,isLow,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
+import {totals,arrange,isLow,cleanSpot,spotFits,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
 const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
 const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k],url='https://x.supabase.co';
 const enter=(handler,{body={invoice:' FR-1024 ',phone4:'4821'},origin=site,context={ip:'203.0.113.9'}}={})=>handler(new Request(site+'/api/fixright-portal-login',{method:'POST',headers:{origin},body:JSON.stringify(body)}),context);
@@ -68,6 +68,11 @@ test('the sample shows a client one project and the team all of them',async()=>{
 test('materials warn when they run out or reach their minimum, and tools never do',()=>{
   const low=(quantity,minimum,kind='material')=>isLow({kind,quantity,minimum});
   assert.deepEqual([low(3,3),low(4,3),low(0,null),low(1,null),low(0,0),low(0,5,'tool')],[true,false,true,false,true,false]);
+});
+test('storage positions read like spreadsheet cells and must fit the room',()=>{
+  const size={letters:3,numbers:12};
+  assert.equal(cleanSpot(' b-3 '),'B3');
+  assert.deepEqual(['A1','C12','D1','A13','A0','3B','AA1',''].map(s=>spotFits(s,size)),[true,true,false,false,false,false,false,false]);
 });
 test('the sample inventory stays hidden from the client view and never goes below zero',async()=>{
   const s=sampleStore(a=>a);assert.deepEqual(await s.inventory(),[]);
