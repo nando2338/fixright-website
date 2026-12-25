@@ -26,4 +26,5 @@ alter default privileges in schema public grant all on tables to anon,authentica
 SQL
 "${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/fixright.sql
 "${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/administradores.sql
+"${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/inventario.sql
 "${run[@]}" "${sql[@]}" < tests/portal-access.sql

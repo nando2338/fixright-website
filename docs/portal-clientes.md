@@ -13,6 +13,11 @@ sigue en `portal.html?ejemplo`.
   y quita acceso a otros. El enlace que se crea sirve una vez y vence en una hora; no se envía
   ningún correo. El mismo botón sirve si un administrador olvida su contraseña. Si la olvida
   el dueño, se cambia en Supabase, en Authentication > Users.
+- **Inventario:** `portal.html#inventario`, solo para administradores. Usa la tabla `fr_inventory`,
+  que se crea con `fixright-home-renovations/supabase/inventario.sql`. Los botones −1 y +1 suman
+  en la base de datos (`fr_inventory_move`), para que dos personas a la vez no se borren la cuenta.
+  `#inventario/almacen` muestra el almacén como una hoja de cálculo: letras para las columnas,
+  números para las filas. El tamaño (`fr_warehouse`) se cambia allí mismo, hasta Z99.
 - **Empleado:** el rol existe en la base de datos (`fr_staff.role`), sin ningún permiso.
   Falta que el dueño decida qué puede ver y hacer, y construir sus perfiles.
 - **Cliente:** entra con el número de su factura y los últimos 4 números de su teléfono (así lo

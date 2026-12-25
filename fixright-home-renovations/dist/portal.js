@@ -1,6 +1,6 @@
 // "Mi obra": what each client sees, and the same screens with editing tools for FixRight's team.
 import {projectURL,publishableKey} from './portal-config.js';
-import {liveStore,sampleStore,totals,PortalError} from './portal-data.js';
+import {liveStore,sampleStore,totals,isLow,letter,cleanSpot,spotFits,PortalError} from './portal-data.js';
 
 // lang, language, txt and smallPhoto come from the page's shared scripts.
 const root=document.getElementById('mi-obra');
@@ -40,6 +40,8 @@ const ERRORS={
   match:()=>txt('The two passwords are not the same.','Las dos contraseñas no son iguales.'),
   large:()=>txt('That file is larger than 50 MB. Shorten the video or record it in lower quality.','Ese archivo pesa más de 50 MB. Recorta el video o grábalo en menor calidad.'),
   type:()=>txt('That file type cannot be used. Choose JPG photos, MP4 or MOV videos, or a PDF.','Ese tipo de archivo no se puede usar. Elige fotos JPG, videos MP4 o MOV, o un PDF.'),
+  spot:()=>txt('That position is not in your storage. Check it, or change the storage size in “Storage”.','Esa posición no existe en tu almacén. Revísala o cambia el tamaño en “Almacén”.'),
+  smaller:()=>txt('Some things are in positions that would disappear. Move them first.','Hay cosas en posiciones que desaparecerían. Muévelas primero.'),
   failed:()=>txt('We could not complete this. Try again.','No se pudo completar. Intenta de nuevo.')
 };
 const explain=e=>(ERRORS[e instanceof PortalError?e.code:'failed']||ERRORS.failed)();
@@ -86,18 +88,18 @@ function opener(label,build,kind='main'){
 }
 const chip=(label,state)=>h('span',{className:'p-chip p-'+state},label);
 const empty=text=>h('p',{className:'p-empty'},text);
-const show=(...nodes)=>root.replaceChildren(...nodes.flat().filter(Boolean));
+const show=(...nodes)=>root.replaceChildren(...nodes.flat(2).filter(Boolean));
 const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash;};
 
 function login(){
   turn++;current=null;
-  const team=location.hash==='#equipo';
+  const team=/^#(equipo|inventario)/.test(location.hash);
   show(h('h1',{},team?txt('FixRight team','Equipo FixRight'):txt('My project','Mi obra')),
     !team&&h('p',{className:'p-lead'},txt('Sign in to see the progress, photos, estimates and payments of your project.','Entra para ver los avances, las fotos, los estimados y los pagos de tu obra.')),
     team?form([
       {name:'email',label:txt('Email','Correo'),type:'email',required:true,autocomplete:'username'},
       {name:'password',label:txt('Password','Contraseña'),type:'password',required:true,autocomplete:'current-password'}
-    ],async v=>{await store.signIn(v.email,v.password);history.replaceState(null,'',location.pathname);await route();},txt('Sign in','Entrar'))
+    ],async v=>{await store.signIn(v.email,v.password);if(location.hash==='#equipo')history.replaceState(null,'',location.pathname);await route();},txt('Sign in','Entrar'))
     :form([
       {name:'invoice',label:txt('Invoice number','Número de factura'),required:true,maxLength:40,inputMode:'numeric',autocomplete:'off',hint:txt('The 6 digits on the invoice FixRight gave you.','Los 6 números de la factura que te dio FixRight.')},
       {name:'phone4',label:txt('Last 4 digits of your phone','Últimos 4 números de tu teléfono'),required:true,inputMode:'numeric',pattern:'[0-9]{4}',maxLength:4,autocomplete:'off',title:'1234'}
@@ -134,7 +136,7 @@ const datesOrNull=v=>({...v,start_date:v.start_date||null,target_date:v.target_d
 
 function list(projects){
   show(topBar(),h('h1',{},staff?txt('Clients and projects','Clientes y obras'):txt('My projects','Mis obras')),
-    owner&&h('p',{},h('a',{href:'#administradores'},txt('Administrators','Administradores'))),
+    staff&&h('div',{className:'p-row p-menu'},h('a',{className:'p-btn p-plain',href:'#inventario'},txt('Tools and materials','Herramientas y materiales')),owner&&h('a',{className:'p-btn p-plain',href:'#administradores'},txt('Administrators','Administradores'))),
     staff&&opener(txt('New client','Nuevo cliente'),close=>{
       let made; // Kept so that correcting a repeated invoice does not create the project twice.
       return form([...clientFields(),...projectFields()],async({name,phone,invoice,...v})=>{
@@ -185,6 +187,111 @@ function team(members,made){
       !m.owner&&h('div',{className:'p-row p-tools'},
         button(txt('New password link','Enlace para nueva contraseña'),async()=>send(await store.staffLink({user:m.user_id}),m.name)),
         button(txt('Remove access','Quitar acceso'),async()=>{if(!confirm(txt('Remove access for ','¿Quitarle el acceso a ')+m.name+'?'))return;await store.removeStaff(m.user_id);team(await store.team());}))))));
+}
+// Tools and materials. Clients and employees cannot open this, and the database refuses them too.
+const ITEM={available:()=>txt('Available','Disponible'),in_use:()=>txt('In use','En uso'),repair:()=>txt('Being repaired','En reparación'),lost:()=>txt('Lost','Perdida')};
+function inventory(items,size,view){
+  let search='',onlyLow=false,spot='';
+  const board=view==='board';
+  const amount=n=>new Intl.NumberFormat(lang==='es'?'es-US':'en-US').format(n);
+  const plain=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  const byName=(a,b)=>a.name.localeCompare(b.name,lang);
+  const known=key=>[...new Set(items.map(i=>i[key]).filter(Boolean))].map(value=>h('option',{value}));
+  const suggestions=[h('datalist',{id:'p-places'}),h('datalist',{id:'p-units'})];
+  const last=()=>letter(size.letters-1)+size.numbers;
+  const fields=(kind,i={})=>{
+    const tool=kind==='tool';
+    return [
+      {name:'name',label:tool?txt('Tool','Herramienta'):txt('Material','Material'),value:i.name,required:true,maxLength:140,autocomplete:'off'},
+      {name:'quantity',label:txt('How many are there','Cuánto hay'),type:'number',min:0,max:9999999,step:tool?1:'0.01',inputMode:tool?'numeric':'decimal',value:String(i.quantity??1),required:true},
+      ...(tool?[{name:'status',label:txt('Status','Estado'),value:i.status||'available',options:choices(ITEM)}]
+        :[{name:'unit',label:txt('Measured in (optional)','Se cuenta en (opcional)'),value:i.unit,maxLength:30,list:'p-units',autocomplete:'off',placeholder:txt('boxes, gallons, bags…','cajas, galones, bolsas…')},
+          {name:'minimum',label:txt('Buy more when this many are left (optional)','Comprar más cuando queden (opcional)'),type:'number',min:0,max:9999999,step:'0.01',inputMode:'decimal',value:String(i.minimum??'')}]),
+      {name:'spot',label:txt('Position in storage (optional)','Posición en el almacén (opcional)'),value:i.spot,maxLength:5,autocomplete:'off',autocapitalize:'characters',placeholder:'B3',hint:txt('A letter and a number, from A1 to ','Una letra y un número, de A1 a ')+last()+'.'},
+      {name:'location',label:tool?txt('If it is not in storage: where it is or who has it','Si no está en el almacén: dónde está o quién la tiene'):txt('If it is not in storage: where it is','Si no está en el almacén: dónde está'),value:i.location,maxLength:140,list:'p-places',autocomplete:'off'},
+      {name:'note',label:txt('Note (optional)','Nota (opcional)'),type:'textarea',value:i.note,maxLength:1000,placeholder:tool?txt('Brand, model or serial number','Marca, modelo o número de serie'):txt('Brand, color or store','Marca, color o tienda')}];
+  };
+  const save=async(v,kind,old)=>{
+    const place=cleanSpot(v.spot);
+    if(place&&place!==old?.spot&&!spotFits(place,size))throw new PortalError('spot');
+    const row=await store.save('inventory',{...(old?{id:old.id}:{kind}),...v,spot:place,quantity:+v.quantity,...(kind==='material'&&{minimum:v.minimum===''?null:+v.minimum})});
+    items=[...items.filter(i=>i.id!==row.id),row];refresh();
+  };
+  const add=(kind,place,style)=>opener(kind==='tool'?txt('Add tool','Agregar herramienta'):txt('Add material','Agregar material'),close=>form(fields(kind,{spot:place}),async v=>{await save(v,kind);close();},txt('Add to inventory','Agregar al inventario'),close),style);
+  const list=h('ul',{className:'p-list'}),tabs=h('nav',{className:'p-tabs','aria-label':txt('Inventory sections','Secciones del inventario')});
+  const low=h('button',{type:'button',className:'p-btn p-switch',onclick:()=>{onlyLow=!onlyLow;refresh();}});
+  const grid=h('div',{className:'p-sheet',tabIndex:0,role:'region','aria-label':txt('Storage map','Mapa del almacén')}),inside=h('section',{className:'p-inside','aria-live':'polite'});
+  function entry(i){
+    const tool=i.kind==='tool';
+    const step=(change,label)=>{
+      const b=button(change>0?'+1':'−1',async()=>{
+        const row=await store.move(i,change);
+        items=items.map(x=>x.id===row.id?row:x);refresh();
+        list.querySelector('[data-step="'+row.id+change+'"]')?.focus();
+      });
+      const inner=b.querySelector('button');inner.dataset.step=i.id+change;inner.setAttribute('aria-label',label+': '+i.name);
+      return b;
+    };
+    return h('li',{className:'p-item'},
+      h('div',{className:'p-split'},h('strong',{},i.name),h('strong',{className:'p-money'},amount(i.quantity)+(i.unit?' '+i.unit:''))),
+      h('div',{className:'p-row'},!board&&i.spot&&h('a',{className:'p-spot',href:'#inventario/almacen/'+i.spot,'aria-label':txt('Position ','Posición ')+i.spot},i.spot),tool?chip(ITEM[i.status](),i.status):isLow(i)&&chip(+i.quantity===0?txt('Out of stock','Se acabó'):txt('Running low','Queda poco'),'pending'),i.location&&h('span',{className:'p-dim'},i.location)),
+      i.note&&h('p',{className:'p-text p-dim'},i.note),
+      h('div',{className:'p-row p-tools'},!tool&&[step(-1,txt('Take one away','Restar uno')),step(1,txt('Add one','Sumar uno'))],
+        editor(close=>form(fields(i.kind,i),v=>save(v,i.kind,i),txt('Save','Guardar'),close)),
+        button(txt('Delete','Borrar'),async()=>{if(!confirm(txt('Delete this from the inventory? ','¿Borrar esto del inventario? ')+i.name))return;await store.remove('inventory',i);items=items.filter(x=>x.id!==i.id);refresh();})));
+  }
+  function choose(place){
+    spot=place;history.replaceState(null,'','#inventario/almacen/'+place);refresh();
+    grid.querySelector('[aria-pressed=true]')?.focus();
+    inside.scrollIntoView({block:'nearest'});
+  }
+  function drawBoard(){
+    const at={};
+    for(const i of [...items].sort(byName))if(i.spot)(at[i.spot]??=[]).push(i);
+    const cell=place=>{
+      const things=at[place]||[],names=things.map(i=>i.name).join(', ');
+      return h('td',{},h('button',{type:'button',className:things.length?'p-cell p-full':'p-cell','aria-pressed':String(place===spot),'aria-label':place+': '+(names||txt('empty','vacía')),onclick:()=>choose(place)},
+        things.length>0&&h('span',{},things[0].name),things.length>1&&h('b',{},txt('and '+(things.length-1)+' more','y '+(things.length-1)+' más'))));
+    };
+    const across=Array.from({length:size.letters},(_,n)=>letter(n)),{scrollLeft,scrollTop}=grid;
+    grid.replaceChildren(h('table',{style:'min-width:'+(36+92*size.letters)+'px'},h('thead',{},h('tr',{},h('td',{}),across.map(l=>h('th',{scope:'col'},l)))),
+      h('tbody',{},Array.from({length:size.numbers},(_,n)=>h('tr',{},h('th',{scope:'row'},String(n+1)),across.map(l=>cell(l+(n+1))))))));
+    grid.scrollLeft=scrollLeft;grid.scrollTop=scrollTop;
+    const things=at[spot]||[];
+    list.replaceChildren(...things.map(entry));
+    inside.replaceChildren(...(spot?[h('h2',{},txt('Position ','Posición ')+spot),things.length?list:empty(txt('Nothing is stored here.','Aquí no hay nada guardado.')),
+      h('div',{className:'p-row p-tools'},add('tool',spot,'plain'),add('material',spot,'plain'))]
+      :[empty(txt('Tap a position to see what is there or to add something.','Toca una posición para ver qué hay o para agregar algo.'))]));
+  }
+  function refresh(){
+    tabs.replaceChildren(...[['tool','#inventario',txt('Tools','Herramientas')],['material','#inventario/materiales',txt('Materials','Materiales')],['board','#inventario/almacen',txt('Storage','Almacén')]].map(([k,href,label])=>h('a',{href,'aria-current':k===view?'page':null},label)));
+    suggestions[0].replaceChildren(...known('location'));suggestions[1].replaceChildren(...known('unit'));
+    if(board)return drawBoard();
+    const mine=items.filter(i=>i.kind===view).sort(byName),short=mine.filter(isLow);
+    if(!short.length)onlyLow=false;
+    const found=(onlyLow?short:mine).filter(i=>plain([i.name,i.spot,i.location,i.note].join(' ')).includes(plain(search)));
+    low.hidden=!short.length;low.textContent=txt('To buy','Por comprar')+' ('+short.length+')';low.setAttribute('aria-pressed',String(onlyLow));
+    list.replaceChildren(...found.map(entry));
+    if(!found.length)list.append(h('li',{},empty(mine.length?txt('Nothing matches your search.','No hay nada con esa búsqueda.'):view==='tool'?txt('Add your first tool.','Agrega tu primera herramienta.'):txt('Add your first material.','Agrega tu primer material.'))));
+  }
+  const resize=()=>opener(txt('Change storage size','Cambiar tamaño del almacén'),close=>form([
+    {name:'letters',label:txt('Letters (columns)','Letras (columnas)'),value:letter(size.letters-1),options:Array.from({length:26},(_,n)=>[letter(n),txt('A to ','De la A a la ')+letter(n)])},
+    {name:'numbers',label:txt('Numbers (rows)','Números (filas)'),type:'number',min:1,max:99,step:1,inputMode:'numeric',value:String(size.numbers),required:true}
+  ],async v=>{
+    const next={letters:v.letters.charCodeAt(0)-64,numbers:+v.numbers};
+    // A smaller room must not hide what is already placed.
+    if(items.some(i=>i.spot&&spotFits(i.spot,size)&&!spotFits(i.spot,next)))throw new PortalError('smaller');
+    size=await store.save('warehouse',{id:true,...next});
+    if(spot&&!spotFits(spot,size))spot='';
+    refresh();close();
+  },txt('Save size','Guardar tamaño'),close),'plain');
+  if(board){const asked=location.hash.split('/')[2]||'';if(spotFits(asked,size))spot=asked;}
+  refresh();
+  show(topBar(),h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('Inventory','Inventario')),
+    h('p',{className:'p-lead'},txt('Only FixRight’s administrators see this.','Solo lo ven los administradores de FixRight.')),tabs,
+    board?[grid,inside,resize()]:[add(view),
+      h('div',{className:'p-row p-find'},h('input',{type:'search',placeholder:txt('Search by name or place','Buscar por nombre o lugar'),'aria-label':txt('Search the inventory','Buscar en el inventario'),oninput:e=>{search=e.target.value.trim();refresh();}}),low),list],
+    suggestions);
 }
 const erase=(kind,row,question)=>button(txt('Delete','Borrar'),async()=>{if(!confirm(question))return;await store.remove(kind,row);await reload();});
 const tools=(...items)=>staff&&h('div',{className:'p-row p-tools'},items);
@@ -325,6 +432,11 @@ async function route(){
   try{
     const role=await store.role();staff=!!role;owner=!!role?.owner;
     if(owner&&location.hash==='#administradores'){const members=await store.team();if(mine===turn){current=null;team(members);}return;}
+    if(staff&&location.hash.startsWith('#inventario')){
+      const [items,size]=await Promise.all([store.inventory(),store.warehouse()]);
+      if(mine===turn){current=null;inventory(items,size,{materiales:'material',almacen:'board'}[location.hash.split('/')[1]]||'tool');}
+      return;
+    }
     let [,id,tab]=location.hash.slice(1).split('/');
     if(!location.hash.startsWith('#obra/'))id='';
     if(!TABS[tab]||(TABS[tab].staff&&!staff))tab='avances';
