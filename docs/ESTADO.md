@@ -16,7 +16,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
-| Portal de clientes ("Mi obra") | Construido, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. **Falta la clave en Netlify y la cuenta del dueño**: hoy nadie puede entrar. El cliente entrará con número de factura y los últimos 4 números de su teléfono. |
+| Portal de clientes ("Mi obra") | Construido, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify y la cuenta del dueño ya es administradora. **Falta probarlo con clientes inventados y publicarlo.** El cliente entrará con número de factura y los últimos 4 números de su teléfono. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -29,9 +29,9 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
    un borrador que no debe usarse con clientes, y Luna dice que la fecha está
    "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
-4. **Portal de clientes:** guardar la clave secreta en Netlify y crear la cuenta del dueño, con
-   los pasos de [portal-clientes.md](portal-clientes.md). Antes de dar acceso a un cliente real,
-   probar con dos cuentas de prueba que cada una vea solo su obra.
+4. **Portal de clientes:** antes de dar acceso a un cliente real, probar con dos
+   clientes inventados que cada uno vea solo su obra. Detalles en
+   [portal-clientes.md](portal-clientes.md).
 5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
 
@@ -58,6 +58,8 @@ Lo más reciente va arriba.
 - En Supabase se crearon las tablas, las reglas y el depósito privado de fotos, y se apagó
   el registro libre. Comprobado con una consulta: todas las tablas tienen reglas y sin
   sesión no se puede leer nada.
+- El dueño creó su cuenta en Supabase, que quedó como administradora, y guardó la clave en
+  Netlify (`FIXRIGHT_SUPABASE_SECRET_KEY`, en producción y vistas previas).
   - Probado en una copia local con la obra de ejemplo: vista del cliente en tamaño de
     teléfono, en español e inglés, y vista del equipo en computadora, en español. Las reglas
     de acceso se probaron en un PostgreSQL temporal: cada cliente vio solo su obra y no

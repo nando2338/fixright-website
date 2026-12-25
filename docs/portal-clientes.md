@@ -32,15 +32,14 @@ Renovations LLC":
 - Se apagó el registro libre ("Allow new users to sign up").
 - La URL y la clave *publishable*, que son públicas, están en `portal-config.js`.
 
-Falta, en este orden:
+- El dueño guardó `FIXRIGHT_SUPABASE_SECRET_KEY` en Netlify, en producción y vistas previas,
+  marcada como secreta. **Nunca va en el repositorio.**
+- La cuenta del dueño quedó como administradora. Para agregar otro administrador, crear su
+  usuario en Authentication > Users y ejecutar:
+  `insert into public.fr_staff(user_id,role) select id,'admin' from auth.users where email='CORREO';`
 
-1. En Netlify, guardar `FIXRIGHT_SUPABASE_SECRET_KEY` (la clave secreta de Supabase, marcada
-   como secreta). **Nunca va en el repositorio.**
-2. Crear la cuenta del dueño en Authentication > Users y agregarla al equipo:
-   `insert into public.fr_staff(user_id,role) select id,'admin' from auth.users where email='CORREO';`
-   Así se agrega también a otro administrador.
-3. Probar en la vista previa, con dos obras y dos clientes de prueba, que cada uno vea
-   solo la suya, incluidas las fotos. Después, publicar.
+Falta probar en la vista previa, con dos obras y dos clientes inventados, que cada uno vea
+solo la suya, incluidas las fotos. Después, publicar.
 
 ## Límites del plan gratis de Supabase (consultado el 24 de diciembre de 2026)
 
