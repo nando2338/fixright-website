@@ -17,6 +17,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Publicado, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
+| Inventario de herramientas y materiales | Construido dentro del portal, solo para administradores. **No funciona todavía:** falta ejecutar `inventario.sql` en Supabase, y hay que hacerlo antes de unir el cambio a `main`. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -31,10 +32,11 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
 4. **Portal de clientes:** los perfiles de empleados, cuando el dueño decida
    qué pueden ver. Detalles en [portal-clientes.md](portal-clientes.md).
-5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
+5. **Inventario:** con la aprobación del dueño, ejecutar `fixright-home-renovations/supabase/inventario.sql`
+   en Supabase, probarlo en la vista previa con la sesión del dueño y publicarlo.
+6. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
-
-6. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
+7. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
 ## Historial
 
@@ -42,6 +44,15 @@ Lo más reciente va arriba.
 
 ### 24 de diciembre de 2026
 
+- El dueño pidió un inventario de las herramientas y los materiales. Se construyó en el portal
+  (`portal.html#inventario`), con un botón en la lista de clientes. De cada herramienta guarda
+  cantidad, estado, dónde está o quién la tiene y una nota. De cada material, cantidad, en qué
+  se cuenta, dónde está y desde qué cantidad hay que comprar más; "Por comprar" muestra los que
+  llegaron a ese punto. Los perfiles de empleados quedan para después (lo pidió el dueño).
+  - Probado: pruebas automáticas; permisos en un PostgreSQL temporal (un cliente, un empleado y
+    alguien sin sesión no ven ni cambian nada); y las pantallas con datos de ejemplo, en español
+    en tamaño de teléfono y en inglés en computadora.
+  - Sin probar: con el Supabase real. Falta ejecutar allí `inventario.sql`.
 - El dueño no encontraba "Mi obra": estaba en letra pequeña en la franja azul de arriba. Ahora
   es un botón dorado en el encabezado, a la vista también en el teléfono sin abrir el menú. El
   menú se pliega en pantallas de hasta 1180 px para que quepa. Revisado en Chromium, en seis

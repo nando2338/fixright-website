@@ -15,7 +15,9 @@ export function arrange(p){
 }
 export const MAX_FILE=50*1024*1024;
 const BUCKET='fixright-obras',KEY='fixright-portal-session';
-const TABLES={updates:'fr_updates',media:'fr_media',estimates:'fr_estimates',payments:'fr_payments',suggestions:'fr_suggestions',projects:'fr_projects'};
+const TABLES={updates:'fr_updates',media:'fr_media',estimates:'fr_estimates',payments:'fr_payments',suggestions:'fr_suggestions',projects:'fr_projects',inventory:'fr_inventory'};
+// Materials that ran out or reached the amount chosen as the warning.
+export const isLow=item=>item.kind==='material'&&(+item.quantity===0||(item.minimum!==null&&+item.quantity<=+item.minimum));
 export class PortalError extends Error{constructor(code){super(code);this.code=code;}}
 
 export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStorage}={}){
@@ -67,6 +69,12 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
     async signOut(){try{await raw('/auth/v1/logout?scope=local','POST',{},session?.access);}catch{}keep(null);},
     // The administrator's own row: {owner} or nothing.
     async role(){return (await api('/rest/v1/fr_staff?select=owner&role=eq.admin'))[0]||null;},
+    inventory:()=>api('/rest/v1/fr_inventory?select=*'),
+    async move(item,change){
+      const [row]=await api('/rest/v1/rpc/fr_inventory_move','POST',{p_id:item.id,p_change:change});
+      if(!row)throw new PortalError('failed');
+      return row;
+    },
     team:()=>api('/rest/v1/rpc/fr_team','POST',{}),
     async removeStaff(user){if(!await api('/rest/v1/rpc/fr_team_remove','POST',{p_user:user}))throw new PortalError('failed');},
     // A new administrator ({name,email}) or a new link for one already on the list ({user}).
@@ -170,20 +178,34 @@ export function sampleStore(tr){
     {id:'kitchen',title:tr('Kitchen','Cocina'),address:'Decatur, GA',status:'planning',start_date:'2027-01-18',target_date:null,created_at:at('2026-11-20'),
       updates:[],media:[],estimates:[{id:'e3',title:tr('Kitchen remodel','Remodelación de cocina'),detail:'',amount_usd:18500,status:'pending',issued_on:'2026-12-18',created_at:at('2026-12-18')}],payments:[],suggestions:[],access:null}
   ];
-  let all=make();
+  const stock=()=>[
+    {kind:'tool',name:tr('Table saw','Sierra de mesa'),quantity:1,status:'in_use',location:tr('Bathroom project','Obra del baño'),note:tr('10-inch blade','Disco de 10 pulgadas')},
+    {kind:'tool',name:tr('Cordless drill','Taladro inalámbrico'),quantity:3,status:'available',location:tr('Van','Camioneta'),note:''},
+    {kind:'tool',name:tr('Tile cutter','Cortadora de cerámica'),quantity:1,status:'repair',location:tr('Repair shop','Taller de reparación'),note:''},
+    {kind:'material',name:tr('White grout','Boquilla blanca'),quantity:2,unit:tr('bags','bolsas'),minimum:3,location:tr('Storage','Bodega'),note:''},
+    {kind:'material',name:tr('Drywall screws','Tornillos para drywall'),quantity:8,unit:tr('boxes','cajas'),minimum:2,location:tr('Van','Camioneta'),note:''},
+    {kind:'material',name:tr('White wall paint','Pintura blanca de pared'),quantity:4.5,unit:tr('gallons','galones'),minimum:2,location:tr('Storage','Bodega'),note:tr('Satin','Satinada')}
+  ].map((item,i)=>({unit:'',minimum:null,status:'available',...item,id:'item-'+i}));
+  let all=make(),items=stock();
   const copy=p=>arrange(structuredClone(p));
   const owner=row=>all.find(p=>p.id===row.project_id);
   return {
     demo:true,
     get staff(){return staff;},
     view(asStaff){staff=asStaff;},
-    translate(){all=make();},
+    translate(){all=make();items=stock();},
     signedIn:()=>true,
     signOut:async()=>{},
     role:async()=>staff?{owner:false}:null,
+    inventory:async()=>staff?structuredClone(items):[],
+    async move(item,change){const row=items.find(x=>x.id===item.id);row.quantity=Math.max(row.quantity+change,0);return {...row};},
     projects:async()=>(staff?all:all.slice(0,1)).map(copy),
     async project(key){const p=all.find(p=>p.id===key);return p&&(staff||p===all[0])?copy(p):null;},
     async save(kind,row){
+      if(kind==='inventory'){
+        const old=items.find(x=>x.id===row.id),made={...old,...row,id:old?.id||id()};
+        items=[...items.filter(x=>x!==old),made];return {...made};
+      }
       if(kind==='projects'){
         const old=all.find(p=>p.id===row.id);
         if(old)return Object.assign(old,row);
@@ -194,6 +216,7 @@ export function sampleStore(tr){
       owner(row)[kind].push(made);return made;
     },
     async remove(kind,row){
+      if(kind==='inventory'){items=items.filter(x=>x.id!==row.id);return;}
       for(const p of all)p[kind]=p[kind].filter(x=>x.id!==row.id);
       if(kind==='updates')for(const p of all)for(const m of p.media)if(m.update_id===row.id)m.update_id=null;
     },

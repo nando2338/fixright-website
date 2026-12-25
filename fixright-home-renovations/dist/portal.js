@@ -1,6 +1,6 @@
 // "Mi obra": what each client sees, and the same screens with editing tools for FixRight's team.
 import {projectURL,publishableKey} from './portal-config.js';
-import {liveStore,sampleStore,totals,PortalError} from './portal-data.js';
+import {liveStore,sampleStore,totals,isLow,PortalError} from './portal-data.js';
 
 // lang, language, txt and smallPhoto come from the page's shared scripts.
 const root=document.getElementById('mi-obra');
@@ -91,13 +91,13 @@ const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash
 
 function login(){
   turn++;current=null;
-  const team=location.hash==='#equipo';
+  const team=/^#(equipo|inventario)/.test(location.hash);
   show(h('h1',{},team?txt('FixRight team','Equipo FixRight'):txt('My project','Mi obra')),
     !team&&h('p',{className:'p-lead'},txt('Sign in to see the progress, photos, estimates and payments of your project.','Entra para ver los avances, las fotos, los estimados y los pagos de tu obra.')),
     team?form([
       {name:'email',label:txt('Email','Correo'),type:'email',required:true,autocomplete:'username'},
       {name:'password',label:txt('Password','Contraseña'),type:'password',required:true,autocomplete:'current-password'}
-    ],async v=>{await store.signIn(v.email,v.password);history.replaceState(null,'',location.pathname);await route();},txt('Sign in','Entrar'))
+    ],async v=>{await store.signIn(v.email,v.password);if(location.hash==='#equipo')history.replaceState(null,'',location.pathname);await route();},txt('Sign in','Entrar'))
     :form([
       {name:'invoice',label:txt('Invoice number','Número de factura'),required:true,maxLength:40,inputMode:'numeric',autocomplete:'off',hint:txt('The 6 digits on the invoice FixRight gave you.','Los 6 números de la factura que te dio FixRight.')},
       {name:'phone4',label:txt('Last 4 digits of your phone','Últimos 4 números de tu teléfono'),required:true,inputMode:'numeric',pattern:'[0-9]{4}',maxLength:4,autocomplete:'off',title:'1234'}
@@ -134,7 +134,7 @@ const datesOrNull=v=>({...v,start_date:v.start_date||null,target_date:v.target_d
 
 function list(projects){
   show(topBar(),h('h1',{},staff?txt('Clients and projects','Clientes y obras'):txt('My projects','Mis obras')),
-    owner&&h('p',{},h('a',{href:'#administradores'},txt('Administrators','Administradores'))),
+    staff&&h('div',{className:'p-row p-menu'},h('a',{className:'p-btn p-plain',href:'#inventario'},txt('Tools and materials','Herramientas y materiales')),owner&&h('a',{className:'p-btn p-plain',href:'#administradores'},txt('Administrators','Administradores'))),
     staff&&opener(txt('New client','Nuevo cliente'),close=>{
       let made; // Kept so that correcting a repeated invoice does not create the project twice.
       return form([...clientFields(),...projectFields()],async({name,phone,invoice,...v})=>{
@@ -185,6 +185,64 @@ function team(members,made){
       !m.owner&&h('div',{className:'p-row p-tools'},
         button(txt('New password link','Enlace para nueva contraseña'),async()=>send(await store.staffLink({user:m.user_id}),m.name)),
         button(txt('Remove access','Quitar acceso'),async()=>{if(!confirm(txt('Remove access for ','¿Quitarle el acceso a ')+m.name+'?'))return;await store.removeStaff(m.user_id);team(await store.team());}))))));
+}
+// Tools and materials. Clients and employees cannot open this, and the database refuses them too.
+const ITEM={available:()=>txt('Available','Disponible'),in_use:()=>txt('In use','En uso'),repair:()=>txt('Being repaired','En reparación'),lost:()=>txt('Lost','Perdida')};
+function inventory(items,kind){
+  const tool=kind==='tool';
+  let search='',onlyLow=false;
+  const amount=n=>new Intl.NumberFormat(lang==='es'?'es-US':'en-US').format(n);
+  const plain=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  const known=key=>[...new Set(items.map(i=>i[key]).filter(Boolean))].map(value=>h('option',{value}));
+  const suggestions=[h('datalist',{id:'p-places'}),h('datalist',{id:'p-units'})];
+  const fields=(i={})=>[
+    {name:'name',label:tool?txt('Tool','Herramienta'):txt('Material','Material'),value:i.name,required:true,maxLength:140,autocomplete:'off'},
+    {name:'quantity',label:txt('How many are there','Cuánto hay'),type:'number',min:0,max:9999999,step:tool?1:'0.01',inputMode:tool?'numeric':'decimal',value:String(i.quantity??1),required:true},
+    ...(tool?[{name:'status',label:txt('Status','Estado'),value:i.status||'available',options:choices(ITEM)}]
+      :[{name:'unit',label:txt('Measured in (optional)','Se cuenta en (opcional)'),value:i.unit,maxLength:30,list:'p-units',autocomplete:'off',placeholder:txt('boxes, gallons, bags…','cajas, galones, bolsas…')},
+        {name:'minimum',label:txt('Buy more when this many are left (optional)','Comprar más cuando queden (opcional)'),type:'number',min:0,max:9999999,step:'0.01',inputMode:'decimal',value:String(i.minimum??'')}]),
+    {name:'location',label:tool?txt('Where it is or who has it','Dónde está o quién la tiene'):txt('Where it is','Dónde está'),value:i.location,maxLength:140,list:'p-places',autocomplete:'off'},
+    {name:'note',label:txt('Note (optional)','Nota (opcional)'),type:'textarea',value:i.note,maxLength:1000,placeholder:tool?txt('Brand, model or serial number','Marca, modelo o número de serie'):txt('Brand, color or store','Marca, color o tienda')}];
+  const save=async(v,id)=>{
+    const row=await store.save('inventory',{...(id?{id}:{kind}),...v,quantity:+v.quantity,...(!tool&&{minimum:v.minimum===''?null:+v.minimum})});
+    items=[...items.filter(i=>i.id!==row.id),row];refresh();
+  };
+  const list=h('ul',{className:'p-list'}),tabs=h('nav',{className:'p-tabs','aria-label':txt('Inventory sections','Secciones del inventario')});
+  const low=h('button',{type:'button',className:'p-btn p-switch',onclick:()=>{onlyLow=!onlyLow;refresh();}});
+  function entry(i){
+    const step=(change,label)=>{
+      const b=button(change>0?'+1':'−1',async()=>{
+        const row=await store.move(i,change);
+        items=items.map(x=>x.id===row.id?row:x);refresh();
+        list.querySelector('[data-step="'+row.id+change+'"]')?.focus();
+      });
+      const inner=b.querySelector('button');inner.dataset.step=i.id+change;inner.setAttribute('aria-label',label+': '+i.name);
+      return b;
+    };
+    return h('li',{className:'p-item'},
+      h('div',{className:'p-split'},h('strong',{},i.name),h('strong',{className:'p-money'},amount(i.quantity)+(i.unit?' '+i.unit:''))),
+      h('div',{className:'p-row'},tool?chip(ITEM[i.status](),i.status):isLow(i)&&chip(+i.quantity===0?txt('Out of stock','Se acabó'):txt('Running low','Queda poco'),'pending'),i.location&&h('span',{className:'p-dim'},i.location)),
+      i.note&&h('p',{className:'p-text p-dim'},i.note),
+      h('div',{className:'p-row p-tools'},!tool&&[step(-1,txt('Take one away','Restar uno')),step(1,txt('Add one','Sumar uno'))],
+        editor(close=>form(fields(i),v=>save(v,i.id),txt('Save','Guardar'),close)),
+        button(txt('Delete','Borrar'),async()=>{if(!confirm(txt('Delete this from the inventory? ','¿Borrar esto del inventario? ')+i.name))return;await store.remove('inventory',i);items=items.filter(x=>x.id!==i.id);refresh();})));
+  }
+  function refresh(){
+    const mine=items.filter(i=>i.kind===kind).sort((a,b)=>a.name.localeCompare(b.name,lang)),short=mine.filter(isLow);
+    if(!short.length)onlyLow=false;
+    const found=(onlyLow?short:mine).filter(i=>plain([i.name,i.location,i.note].join(' ')).includes(plain(search)));
+    tabs.replaceChildren(...[['tool','#inventario',txt('Tools','Herramientas')],['material','#inventario/materiales',txt('Materials','Materiales')]].map(([k,href,label])=>h('a',{href,'aria-current':k===kind?'page':null},label+' ('+items.filter(i=>i.kind===k).length+')')));
+    low.hidden=!short.length;low.textContent=txt('To buy','Por comprar')+' ('+short.length+')';low.setAttribute('aria-pressed',String(onlyLow));
+    suggestions[0].replaceChildren(...known('location'));suggestions[1].replaceChildren(...known('unit'));
+    list.replaceChildren(...found.map(entry));
+    if(!found.length)list.append(h('li',{},empty(mine.length?txt('Nothing matches your search.','No hay nada con esa búsqueda.'):tool?txt('Add your first tool.','Agrega tu primera herramienta.'):txt('Add your first material.','Agrega tu primer material.'))));
+  }
+  refresh();
+  show(topBar(),h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('Inventory','Inventario')),
+    h('p',{className:'p-lead'},txt('Only FixRight’s administrators see this.','Solo lo ven los administradores de FixRight.')),tabs,
+    opener(tool?txt('Add tool','Agregar herramienta'):txt('Add material','Agregar material'),close=>form(fields(),async v=>{await save(v);close();},txt('Add to inventory','Agregar al inventario'),close)),
+    h('div',{className:'p-row p-find'},h('input',{type:'search',placeholder:txt('Search by name or place','Buscar por nombre o lugar'),'aria-label':txt('Search the inventory','Buscar en el inventario'),oninput:e=>{search=e.target.value.trim();refresh();}}),low),
+    list,suggestions);
 }
 const erase=(kind,row,question)=>button(txt('Delete','Borrar'),async()=>{if(!confirm(question))return;await store.remove(kind,row);await reload();});
 const tools=(...items)=>staff&&h('div',{className:'p-row p-tools'},items);
@@ -325,6 +383,11 @@ async function route(){
   try{
     const role=await store.role();staff=!!role;owner=!!role?.owner;
     if(owner&&location.hash==='#administradores'){const members=await store.team();if(mine===turn){current=null;team(members);}return;}
+    if(staff&&location.hash.startsWith('#inventario')){
+      const items=await store.inventory();
+      if(mine===turn){current=null;inventory(items,location.hash.endsWith('/materiales')?'material':'tool');}
+      return;
+    }
     let [,id,tab]=location.hash.slice(1).split('/');
     if(!location.hash.startsWith('#obra/'))id='';
     if(!TABS[tab]||(TABS[tab].staff&&!staff))tab='avances';

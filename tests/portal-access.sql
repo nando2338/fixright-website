@@ -79,6 +79,36 @@ set role anon;
 select pg_temp.as_user('');
 select pg_temp.denied('select * from public.'||t) from unnest(array['fr_staff','fr_projects','fr_members','fr_access','fr_login_attempts','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
 
+-- Inventario: solo los administradores. Se prueba con un cliente, un empleado y sin sesión.
+reset role;
+insert into public.fr_inventory(id,kind,name,quantity,minimum) values('33333333-3333-3333-3333-333333333333','material','Boquilla',2,3);
+create function pg_temp.moved(change numeric,want numeric) returns void language plpgsql as $$
+declare got numeric:=(select quantity from public.fr_inventory_move('33333333-3333-3333-3333-333333333333',change));
+begin if got is distinct from want then raise exception 'Mover % dio %, se esperaba %',change,got,want; end if; end $$;
+set role authenticated;
+create function pg_temp.no_inventory(u text) returns void language plpgsql as $$
+begin
+  perform pg_temp.as_user(u);
+  perform pg_temp.rows('public.fr_inventory',0);
+  perform pg_temp.moved(5,null);
+  perform pg_temp.denied($q$insert into public.fr_inventory(kind,name) values('tool','x')$q$);
+  perform pg_temp.denied($q$update public.fr_inventory set quantity=9$q$);
+  perform pg_temp.denied($q$delete from public.fr_inventory$q$);
+end $$;
+select pg_temp.no_inventory(u) from unnest(array['00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000e1','00000000-0000-0000-0000-0000000000ff']) u;
+set role anon;
+select pg_temp.as_user('');
+select pg_temp.denied('select * from public.fr_inventory');
+select pg_temp.denied($$select * from public.fr_inventory_move('33333333-3333-3333-3333-333333333333',1)$$);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.fr_inventory(kind,name,status) values('tool','Sierra','repair');
+select pg_temp.rows('public.fr_inventory',2);
+select pg_temp.moved(1.5,3.5);
+select pg_temp.moved(-10,0);
+delete from public.fr_inventory where kind='tool';
+select pg_temp.rows('public.fr_inventory',1);
+
 -- El equipo ve las dos obras y contesta.
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');

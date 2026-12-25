@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
 import {createHandler as staffHandler} from '../netlify/functions/fixright-portal-staff.mjs';
-import {totals,arrange,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
+import {totals,arrange,isLow,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
 const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
 const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k],url='https://x.supabase.co';
 const enter=(handler,{body={invoice:' FR-1024 ',phone4:'4821'},origin=site,context={ip:'203.0.113.9'}}={})=>handler(new Request(site+'/api/fixright-portal-login',{method:'POST',headers:{origin},body:JSON.stringify(body)}),context);
@@ -64,6 +64,21 @@ test('the sample shows a client one project and the team all of them',async()=>{
   const s=sampleStore(a=>a);
   assert.equal((await s.projects()).length,1);assert.equal(await s.project('kitchen'),null);
   s.view(true);assert.equal((await s.projects()).length,2);
+});
+test('materials warn when they run out or reach their minimum, and tools never do',()=>{
+  const low=(quantity,minimum,kind='material')=>isLow({kind,quantity,minimum});
+  assert.deepEqual([low(3,3),low(4,3),low(0,null),low(1,null),low(0,0),low(0,5,'tool')],[true,false,true,false,true,false]);
+});
+test('the sample inventory stays hidden from the client view and never goes below zero',async()=>{
+  const s=sampleStore(a=>a);assert.deepEqual(await s.inventory(),[]);
+  s.view(true);const [item]=(await s.inventory()).filter(i=>i.kind==='material');
+  assert.equal((await s.move(item,-99)).quantity,0);
+});
+test('a stock change the database refuses is reported',async()=>{
+  const storage={getItem:()=>JSON.stringify({access:'a',refresh:'r',until:Date.now()+1e6}),setItem(){},removeItem(){}},row={id:'i1',quantity:3};
+  const store=rows=>liveStore('https://x','pk',{storage,fetcher:async(u,o)=>{assert.deepEqual(JSON.parse(o.body),{p_id:'i1',p_change:1});return Response.json(rows);}});
+  assert.deepEqual(await store([row]).move(row,1),row);
+  await assert.rejects(store([]).move(row,1),{code:'failed'});
 });
 const boss={user_id:'00000000-0000-4000-8000-00000000000a',name:'',email:'owner@example.com',owner:true,entered:true},helper={user_id:'00000000-0000-4000-8000-00000000000b',name:'Eva',email:'eva@example.com',owner:false,entered:false};
 async function invite(body,{team=[boss,helper],users=200,staff=201,token='caller',origin=site}={}){
