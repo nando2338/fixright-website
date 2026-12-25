@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 23 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 24 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -16,7 +16,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
-| Portal de clientes ("Mi obra") | Solo muestra datos de ejemplo. Falta conectarlo a Supabase. |
+| Portal de clientes ("Mi obra") | Publicado, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify y la cuenta del dueño es la administradora. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -29,8 +29,10 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
    un borrador que no debe usarse con clientes, y Luna dice que la fecha está
    "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
-4. **Portal de clientes:** conectar Supabase y probar que cada cliente vea solo
-   su obra, antes de dar acceso.
+4. **Portal de clientes:** que el administrador pueda dar y quitar acceso a otros
+   administradores desde el portal, cada uno con su correo y contraseña (lo pidió el dueño).
+   Hoy eso solo se hace en Supabase. También los perfiles de empleados, cuando el dueño decida
+   qué pueden ver. Detalles en [portal-clientes.md](portal-clientes.md).
 5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
 
@@ -42,6 +44,33 @@ Lo más reciente va arriba.
 
 ### 24 de diciembre de 2026
 
+- Se construyó la plataforma para clientes en "Mi obra" (`portal.html`), a pedido del
+  dueño: avances con porcentaje, fotos, videos, estimados, pagos, balance y sugerencias
+  con respuesta. El equipo usa la misma página para cargar la información y dar acceso.
+  El balance es la suma de los estimados aprobados menos los pagos. No cobra en línea.
+  Reemplaza las pantallas simuladas de cliente, invitado, equipo y administración de
+  `demo.html`.
+- El dueño crea el perfil de cada cliente desde su portal de administrador. Pidió también
+  perfiles para empleados: el rol existe en la base de datos, sin permisos. Pendiente:
+  que decida qué pueden ver y construirlos.
+- El cliente entra con su número de factura y los últimos 4 números de su teléfono (lo
+  pidió el dueño). El equipo entra con correo y contraseña. La base de datos bloquea la
+  entrada tras varios intentos fallidos.
+- En Supabase se crearon las tablas, las reglas y el depósito privado de fotos, y se apagó
+  el registro libre. Comprobado con una consulta: todas las tablas tienen reglas y sin
+  sesión no se puede leer nada.
+- El dueño creó su cuenta en Supabase, que quedó como administradora, y guardó la clave en
+  Netlify (`FIXRIGHT_SUPABASE_SECRET_KEY`, en producción y vistas previas).
+  - Probado en una copia local con la obra de ejemplo: vista del cliente en tamaño de
+    teléfono, en español e inglés, y vista del equipo en computadora, en español. Las reglas
+    de acceso se probaron en un PostgreSQL temporal: cada cliente vio solo su obra y no
+    pudo cambiar pagos, estimados ni avances.
+  - Probado en la vista previa de Netlify con el Supabase real, la sesión del dueño y clientes
+    inventados: crear un cliente, un estimado y un pago; subir una foto y un video de 20 MB;
+    responder una sugerencia. Cada cliente vio solo su obra y sus archivos, y no pudo cambiar
+    montos. Cinco intentos fallidos bloquearon la entrada, y "Desbloquear" la abrió. Al quitar
+    el acceso, la sesión abierta dejó de ver la obra.
+  - Sin probar: subir desde un teléfono, un PDF de estimado y videos de cámara de iPhone.
 - Al dueño no le salieron las sugerencias de dirección en el formulario. Causa: la búsqueda
   de autocompletar de Geoapify a veces tarda o responde vacío aunque tenga la dirección; se
   repitió el fallo en la página real con la misma dirección. Ahora se consultan a la vez
