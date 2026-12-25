@@ -38,8 +38,8 @@ Renovations LLC":
   usuario en Authentication > Users y ejecutar:
   `insert into public.fr_staff(user_id,role) select id,'admin' from auth.users where email='CORREO';`
 
-Falta probar en la vista previa, con dos obras y dos clientes inventados, que cada uno vea
-solo la suya, incluidas las fotos. Después, publicar.
+Probado el mismo día con clientes inventados: cada uno vio solo su obra y sus fotos. El
+detalle está en [ESTADO.md](ESTADO.md). El portal no borra obras completas: se borran en Supabase.
 
 ## Límites del plan gratis de Supabase (consultado el 24 de diciembre de 2026)
 
