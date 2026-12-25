@@ -1,44 +1,41 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHandler} from '../netlify/functions/fixright-portal-access.mjs';
-import {cleanRequest} from '../netlify/lib/portal-access.mjs';
+import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
 import {totals,arrange,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
-const staff='00000000-0000-4000-8000-00000000000a',client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
+const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
 const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_URL:'https://x.supabase.co/',FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k];
-const ask=(handler,{body={email:' Client@Example.com ',project},token='user-token',origin=site}={})=>handler(new Request(site+'/api/fixright-portal-access',{method:'POST',headers:{origin,...(token&&{authorization:'Bearer '+token})},body:JSON.stringify(body)}));
-function supabase({user=staff,exists=false,projects=[{id:project}]}={}){
+const enter=(handler,{body={invoice:' FR-1024 ',phone4:'4821'},origin=site,context={ip:'203.0.113.9'}}={})=>handler(new Request(site+'/api/fixright-portal-login',{method:'POST',headers:{origin},body:JSON.stringify(body)}),context);
+function supabase(found){
   const calls=[];
   const fetcher=async(url,o)=>{
-    const path=url.replace('https://x.supabase.co',''),body=o.body&&JSON.parse(o.body);calls.push({path,body,auth:o.headers.Authorization});
-    if(path==='/auth/v1/user')return user?Response.json({id:user}):Response.json({},{status:401});
-    if(path.startsWith('/rest/v1/fr_staff'))return Response.json(path.endsWith(staff)?[{user_id:staff}]:[]);
-    if(path.startsWith('/rest/v1/fr_projects'))return Response.json(projects);
-    if(path==='/auth/v1/admin/generate_link')return exists&&body.type==='invite'?Response.json({},{status:422}):Response.json({id:client,hashed_token:'hash'});
-    if(path.startsWith('/rest/v1/fr_members'))return new Response(null,{status:201});
+    const path=url.replace('https://x.supabase.co',''),body=JSON.parse(o.body);calls.push({path,body});
+    if(path==='/rest/v1/rpc/fr_login')return Response.json(found);
+    if(path==='/auth/v1/admin/users')return Response.json({id:client});
+    if(path==='/rest/v1/fr_members')return new Response(null,{status:201});
+    if(path==='/auth/v1/admin/generate_link')return Response.json({hashed_token:'hash',verification_type:'magiclink'});
+    if(path==='/auth/v1/verify')return Response.json({access_token:'a',refresh_token:'r',expires_in:3600,user:{email:'internal'}});
     throw Error(path);
   };
-  return {calls,fetcher,changed:()=>calls.some(c=>/generate_link|fr_members/.test(c.path))};
+  return {calls,fetcher,paths:()=>calls.map(c=>c.path.split('/').pop())};
 }
-test('the team gets a private link and the client is tied to that project only',async()=>{
-  const s=supabase(),r=await ask(createHandler({readEnv:env,fetcher:s.fetcher})),text=await r.text();
+test('the right invoice and phone open a session tied to that project only',async()=>{
+  const s=supabase({status:'ok',project,email:null}),r=await enter(createHandler({readEnv:env,fetcher:s.fetcher}));
   assert.equal(r.status,200);
-  assert.equal(JSON.parse(text).link,site+'/portal.html#access=hash&type=invite');
-  assert(!text.includes('secret-key'));
-  assert.equal(s.calls[0].auth,'Bearer user-token');
-  assert.deepEqual(s.calls.at(-1).body,{project_id:project,user_id:client,email:'client@example.com'});
+  assert.deepEqual(await r.json(),{status:'ok',session:{access_token:'a',refresh_token:'r',expires_in:3600}});
+  assert.deepEqual([s.calls[0].body.p_invoice,s.calls[0].body.p_phone4],['FR-1024','4821']);
+  assert(!JSON.stringify(s.calls).includes('203.0.113.9'));
+  const member=s.calls.find(c=>c.path.endsWith('fr_members')).body;
+  assert.equal(member.project_id,project);assert.equal(member.user_id,client);
+  const again=supabase({status:'ok',project,email:'obra-1@clientes.fixrightga.com'});
+  await enter(createHandler({readEnv:env,fetcher:again.fetcher}));
+  assert.deepEqual(again.paths(),['fr_login','generate_link','verify']);
 });
-test('a client with an account gets a link to choose a new password',async()=>{
-  const s=supabase({exists:true});
-  assert.match((await (await ask(createHandler({readEnv:env,fetcher:s.fetcher}))).json()).link,/type=recovery$/);
-});
-test('clients, strangers and other sites cannot create access',async()=>{
-  for(const [options,request,status] of [[{user:client},{},403],[{user:null},{},401],[{},{token:''},401],[{},{origin:'https://other.test'},403],[{projects:[]},{},400],[{},{body:{email:'bad',project}},400]]){
-    const s=supabase(options);
-    assert.equal((await ask(createHandler({readEnv:env,fetcher:s.fetcher}),request)).status,status);
-    assert(!s.changed());
+test('wrong, locked and malformed entries never reach the accounts',async()=>{
+  for(const [found,request,status,calls] of [[{status:'wrong'},{},401,1],[{status:'locked'},{},429,1],[{},{body:{invoice:'FR-1',phone4:'12'}},400,0],[{},{body:{invoice:'--',phone4:'1234'}},400,0],[{},{origin:'https://other.test'},403,0],[{},{context:{}},502,0]]){
+    const s=supabase(found),r=await enter(createHandler({readEnv:env,fetcher:s.fetcher}),request);
+    assert.equal(r.status,status);assert.equal(s.calls.length,calls);assert(!(await r.text()).includes('secret-key'));
   }
-  assert.equal((await ask(createHandler({readEnv:()=>undefined}))).status,503);
-  assert.equal(cleanRequest({email:'a@b.co',project:project+'&x=1'}),null);
+  assert.equal((await enter(createHandler({readEnv:()=>undefined}))).status,503);
 });
 test('the balance counts approved estimates only, to the cent',()=>{
   const p={estimates:[{status:'approved',amount_usd:0.1},{status:'approved',amount_usd:'0.20'},{status:'pending',amount_usd:500},{status:'declined',amount_usd:9}],payments:[{amount_usd:0.05},{amount_usd:0.35}]};

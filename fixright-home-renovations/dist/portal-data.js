@@ -15,17 +15,17 @@ export function arrange(p){
 }
 export const MAX_FILE=50*1024*1024;
 const BUCKET='fixright-obras',KEY='fixright-portal-session';
-const TABLES={updates:'fr_updates',media:'fr_media',estimates:'fr_estimates',payments:'fr_payments',suggestions:'fr_suggestions',members:'fr_members',projects:'fr_projects'};
+const TABLES={updates:'fr_updates',media:'fr_media',estimates:'fr_estimates',payments:'fr_payments',suggestions:'fr_suggestions',projects:'fr_projects'};
 export class PortalError extends Error{constructor(code){super(code);this.code=code;}}
 
 export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStorage}={}){
   let session=null,refreshing=null;
   try{session=JSON.parse(storage.getItem(KEY));}catch{}
   const keep=s=>{
-    session=s&&{access:s.access_token,refresh:s.refresh_token,until:Date.now()+(s.expires_in-60)*1000,user:s.user?.id};
+    session=s&&{access:s.access_token,refresh:s.refresh_token,until:Date.now()+(s.expires_in-60)*1000};
     try{session?storage.setItem(KEY,JSON.stringify(session)):storage.removeItem(KEY);}catch{}
   };
-  const raw=(path,method,body,token)=>fetcher(url+path,{method,credentials:'omit',headers:{apikey:key,'Content-Type':'application/json',Prefer:'return=representation',...(token&&{Authorization:'Bearer '+token})},body:body===undefined?undefined:JSON.stringify(body)}).catch(()=>{throw new PortalError('network');});
+  const raw=(path,method,body,token,headers)=>fetcher(url+path,{method,credentials:'omit',headers:{apikey:key,'Content-Type':'application/json',Prefer:'return=representation',...(token&&{Authorization:'Bearer '+token}),...headers},body:body===undefined?undefined:JSON.stringify(body)}).catch(()=>{throw new PortalError('network');});
   async function token(){
     if(!session)throw new PortalError('signin');
     if(Date.now()<session.until)return session.access;
@@ -37,10 +37,10 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
     })().finally(()=>{refreshing=null;});
     await refreshing;return session.access;
   }
-  async function api(path,method='GET',body){
-    const r=await raw(path,method,body,await token());
+  async function api(path,method='GET',body,headers){
+    const r=await raw(path,method,body,await token(),headers);
     if(r.status===401){keep(null);throw new PortalError('signin');}
-    if(!r.ok)throw new PortalError('failed');
+    if(!r.ok)throw new PortalError(r.status===409?'taken':'failed');
     const text=await r.text();return text?JSON.parse(text):null;
   }
   async function sign(paths){
@@ -58,16 +58,11 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
       if(!r.ok)throw new PortalError('failed');
       keep(await r.json());
     },
-    async useLink(token_hash,type){
-      const r=await raw('/auth/v1/verify','POST',{token_hash,type});
-      if(r.status>=500)throw new PortalError('failed');
-      if(!r.ok)throw new PortalError('link');
-      keep(await r.json());
-    },
-    setPassword:async password=>{
-      const r=await raw('/auth/v1/user','PUT',{password},await token());
-      if(r.status===422)throw new PortalError('password');
-      if(!r.ok)throw new PortalError('failed');
+    async clientSignIn(invoice,phone4){
+      const r=await fetcher('/api/fixright-portal-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({invoice,phone4})}).catch(()=>{throw new PortalError('network');});
+      const data=await r.json().catch(()=>({}));
+      if(data.status==='ok')return keep(data.session);
+      throw new PortalError(r.status===429?'locked':r.status===401||r.status===400?'invoice':'failed');
     },
     async signOut(){try{await raw('/auth/v1/logout?scope=local','POST',{},session?.access);}catch{}keep(null);},
     async isStaff(){return (await api('/rest/v1/fr_staff?select=user_id')).length>0;},
@@ -76,9 +71,14 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
       return rows.map(p=>arrange({...p,media:[]}));
     },
     async project(id){
-      const rows=await api('/rest/v1/fr_projects?id=eq.'+encodeURIComponent(id)+'&select=*,updates:fr_updates(*),media:fr_media!fr_media_project_id_fkey(*),estimates:fr_estimates(*),payments:fr_payments(*),suggestions:fr_suggestions(*),members:fr_members(*)');
+      const rows=await api('/rest/v1/fr_projects?id=eq.'+encodeURIComponent(id)+'&select=*,updates:fr_updates(*),media:fr_media!fr_media_project_id_fkey(*),estimates:fr_estimates(*),payments:fr_payments(*),suggestions:fr_suggestions(*),access:fr_access(*)');
       if(!rows.length)return null;
       const p=arrange(rows[0]);
+      p.access=[p.access].flat()[0]||null;
+      if(p.access){
+        const [tries]=await api('/rest/v1/fr_login_attempts?key=eq.'+encodeURIComponent('inv:'+p.access.invoice_key));
+        p.access.locked=!!tries&&(tries.failures>=10||Date.parse(tries.locked_until)>Date.now());
+      }
       const links=await sign([...p.media.map(m=>m.path),...p.estimates.map(e=>e.file_path).filter(Boolean)]);
       for(const m of p.media)m.url=links[m.path];
       for(const e of p.estimates)e.url=links[e.file_path];
@@ -93,7 +93,7 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
     async remove(kind,row){
       const path=row.path||row.file_path;
       if(path)await removeFiles([path]);
-      await api('/rest/v1/'+TABLES[kind]+(kind==='members'?'?project_id=eq.'+row.project_id+'&user_id=eq.'+row.user_id:'?id=eq.'+row.id),'DELETE');
+      await api('/rest/v1/'+TABLES[kind]+'?id=eq.'+row.id,'DELETE');
     },
     removeFiles,
     async upload(project,file,onProgress=()=>{}){
@@ -112,12 +112,11 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
       });
       return path;
     },
-    async invite(project,email){
-      const r=await fetcher('/api/fixright-portal-access',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await token()},body:JSON.stringify({project,email})}).catch(()=>{throw new PortalError('network');});
-      const data=await r.json().catch(()=>({}));
-      if(data.status!=='ok')throw new PortalError(data.status==='disabled'?'disabled':'failed');
-      return data.link;
-    }
+    async saveAccess(project,row){
+      if(row)await api('/rest/v1/fr_access?on_conflict=project_id','POST',{project_id:project,...row},{Prefer:'resolution=merge-duplicates'});
+      else await api('/rest/v1/fr_access?project_id=eq.'+project,'DELETE');
+    },
+    unlock:access=>api('/rest/v1/fr_login_attempts?key=eq.'+encodeURIComponent('inv:'+access.invoice_key),'DELETE')
   };
 }
 
@@ -143,9 +142,9 @@ export function sampleStore(tr){
         {id:'p2',paid_on:'2026-12-15',amount_usd:3000,method:'zelle',note:tr('Second payment','Segundo pago'),created_at:at('2026-12-15')},
         {id:'p1',paid_on:'2026-12-01',amount_usd:3000,method:'check',note:tr('Deposit','Depósito inicial'),created_at:at('2026-12-01')}],
       suggestions:[{id:'s1',body:tr('Could we add a shelf inside the shower?','¿Podemos poner una repisa dentro de la ducha?'),status:'accepted',reply:tr('Yes. It will be on the back wall, at the height you choose.','Sí. Irá en la pared del fondo, a la altura que prefieras.'),created_at:at('2026-12-10')}],
-      members:[{project_id:'bath',user_id:'c1',email:'cliente@example.com'}]},
+      access:{invoice:'FR-1024',phone4:'0123',locked:false}},
     {id:'kitchen',title:tr('Kitchen','Cocina'),address:'Decatur, GA',status:'planning',start_date:'2027-01-18',target_date:null,created_at:at('2026-11-20'),
-      updates:[],media:[],estimates:[{id:'e3',title:tr('Kitchen remodel','Remodelación de cocina'),detail:'',amount_usd:18500,status:'pending',issued_on:'2026-12-18',created_at:at('2026-12-18')}],payments:[],suggestions:[],members:[]}
+      updates:[],media:[],estimates:[{id:'e3',title:tr('Kitchen remodel','Remodelación de cocina'),detail:'',amount_usd:18500,status:'pending',issued_on:'2026-12-18',created_at:at('2026-12-18')}],payments:[],suggestions:[],access:null}
   ];
   let all=make();
   const copy=p=>arrange(structuredClone(p));
@@ -164,18 +163,19 @@ export function sampleStore(tr){
       if(kind==='projects'){
         const old=all.find(p=>p.id===row.id);
         if(old)return Object.assign(old,row);
-        const p={...row,id:id(),created_at:new Date().toISOString(),updates:[],media:[],estimates:[],payments:[],suggestions:[],members:[]};all.unshift(p);return p;
+        const p={...row,id:id(),created_at:new Date().toISOString(),updates:[],media:[],estimates:[],payments:[],suggestions:[],access:null};all.unshift(p);return p;
       }
       if(row.id)for(const p of all){const old=p[kind].find(x=>x.id===row.id);if(old)return Object.assign(old,row);}
       const made={status:'new',reply:'',...row,id:id(),created_at:new Date().toISOString(),url:files[row.path||row.file_path]};
       owner(row)[kind].push(made);return made;
     },
     async remove(kind,row){
-      for(const p of all)p[kind]=p[kind].filter(x=>kind==='members'?x.user_id!==row.user_id:x.id!==row.id);
+      for(const p of all)p[kind]=p[kind].filter(x=>x.id!==row.id);
       if(kind==='updates')for(const p of all)for(const m of p.media)if(m.update_id===row.id)m.update_id=null;
     },
     removeFiles:async()=>{},
     async upload(project,file,onProgress=()=>{}){if(file.size>MAX_FILE)throw new PortalError('large');const path=project+'/'+id();files[path]=URL.createObjectURL(file);onProgress(1);return path;},
-    async invite(project,email){const p=all.find(p=>p.id===project);if(!p.members.some(m=>m.email===email))p.members.push({project_id:project,user_id:id(),email});return location.origin+'/portal.html#'+tr('sample-link','enlace-de-ejemplo');}
+    async saveAccess(project,row){all.find(p=>p.id===project).access=row&&{...row,locked:false};},
+    unlock:async()=>{}
   };
 }

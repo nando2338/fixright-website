@@ -18,7 +18,22 @@ create table public.fr_projects(
   target_date date,
   created_at timestamptz not null default now()
 );
--- Clientes: cada fila da acceso a una sola obra.
+-- Con qué entra el cliente: número de factura y últimos 4 números de su teléfono.
+create table public.fr_access(
+  project_id uuid primary key references public.fr_projects on delete cascade,
+  invoice text not null check(length(invoice)<=40),
+  -- "FR-1024", "fr 1024" y "#FR1024" son la misma factura.
+  invoice_key text not null unique generated always as (upper(regexp_replace(invoice,'[^A-Za-z0-9]','','g'))) stored check(invoice_key<>''),
+  phone4 text not null check(phone4 ~ '^[0-9]{4}$')
+);
+-- Intentos fallidos, por factura ("inv:") y por conexión ("ip:", cifrada).
+create table public.fr_login_attempts(
+  key text primary key,
+  failures integer not null default 0,
+  since timestamptz not null default now(),
+  locked_until timestamptz
+);
+-- Clientes que ya entraron: cada fila da acceso a una sola obra. El correo es interno, inventado por el portal.
 create table public.fr_members(
   project_id uuid not null references public.fr_projects on delete cascade,
   user_id uuid not null references auth.users on delete cascade,
@@ -99,28 +114,33 @@ grant execute on function fr_private.is_staff(),fr_private.can_see(text) to auth
 alter table public.fr_staff enable row level security;
 alter table public.fr_projects enable row level security;
 alter table public.fr_members enable row level security;
+alter table public.fr_access enable row level security;
+alter table public.fr_login_attempts enable row level security;
 alter table public.fr_updates enable row level security;
 alter table public.fr_media enable row level security;
 alter table public.fr_estimates enable row level security;
 alter table public.fr_payments enable row level security;
 alter table public.fr_suggestions enable row level security;
 
-revoke all on public.fr_staff,public.fr_projects,public.fr_members,public.fr_updates,public.fr_media,
+revoke all on public.fr_staff,public.fr_projects,public.fr_members,public.fr_access,public.fr_login_attempts,public.fr_updates,public.fr_media,
   public.fr_estimates,public.fr_payments,public.fr_suggestions from public,anon,authenticated;
 grant select on public.fr_staff to authenticated;
 grant select,insert,update on public.fr_projects to authenticated;
-grant select,delete on public.fr_members to authenticated;
+grant select on public.fr_members to authenticated;
+grant select,delete on public.fr_access,public.fr_login_attempts to authenticated;
+grant insert(project_id,invoice,phone4),update(project_id,invoice,phone4) on public.fr_access to authenticated;
 grant select,insert,update,delete on public.fr_updates,public.fr_media,public.fr_estimates,public.fr_payments to authenticated;
 grant select,delete on public.fr_suggestions to authenticated;
 -- El cliente escribe su sugerencia; el estado y la respuesta solo los cambia el equipo.
 grant insert(project_id,body),update(status,reply) on public.fr_suggestions to authenticated;
--- Lo que usa la función de Netlify que crea los accesos.
-grant select on public.fr_staff,public.fr_projects to service_role;
-grant select,insert,update on public.fr_members to service_role;
+-- Lo que usa la función de Netlify que deja entrar a los clientes.
+grant insert on public.fr_members to service_role;
 
 create policy own_staff_row on public.fr_staff for select to authenticated using(user_id=(select auth.uid()));
 create policy staff_all on public.fr_projects for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
-create policy staff_all on public.fr_members for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
+create policy staff_all on public.fr_access for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
+create policy staff_read on public.fr_login_attempts for select to authenticated using((select fr_private.is_staff()));
+create policy staff_unlock on public.fr_login_attempts for delete to authenticated using((select fr_private.is_staff()));
 create policy staff_all on public.fr_updates for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
 create policy staff_all on public.fr_media for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
 create policy staff_all on public.fr_estimates for all to authenticated using((select fr_private.is_staff())) with check((select fr_private.is_staff()));
@@ -138,6 +158,43 @@ create policy client_read on public.fr_payments for select to authenticated usin
 create policy client_read on public.fr_suggestions for select to authenticated using(fr_private.can_see(project_id::text));
 create policy client_suggest on public.fr_suggestions for insert to authenticated
   with check(author=(select auth.uid()) and fr_private.can_see(project_id::text));
+
+-- Comprueba factura y teléfono. Cuatro números se adivinan fácil, así que cuenta los
+-- fallos: 5 seguidos cierran la factura por una hora y 10 hasta que el equipo la
+-- desbloquee. Una misma conexión puede fallar 20 veces al día. Una factura que no
+-- existe responde igual que una con el teléfono equivocado.
+create function public.fr_login(p_invoice text,p_phone4 text,p_ip text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+  inv text:=upper(regexp_replace(p_invoice,'[^A-Za-z0-9]','','g'));
+  tries public.fr_login_attempts;
+  found_project uuid;
+begin
+  delete from public.fr_login_attempts where key like 'ip:%' and since<now()-interval '1 day';
+  insert into public.fr_login_attempts as a(key,failures) values('ip:'||p_ip,1)
+    on conflict(key) do update set failures=a.failures+1 returning * into tries;
+  if tries.failures>20 then return jsonb_build_object('status','locked'); end if;
+  -- Esta línea también pone en fila los intentos simultáneos sobre la misma factura.
+  insert into public.fr_login_attempts as a(key) values('inv:'||inv)
+    on conflict(key) do update set key=excluded.key returning * into tries;
+  if tries.failures>=10 or tries.locked_until>now() then return jsonb_build_object('status','locked'); end if;
+  select project_id into found_project from public.fr_access where invoice_key=inv and phone4=p_phone4;
+  if found_project is null then
+    update public.fr_login_attempts set failures=failures+1,since=now(),
+      locked_until=case when failures+1=5 then now()+interval '1 hour' end where key=tries.key;
+    return jsonb_build_object('status','wrong');
+  end if;
+  delete from public.fr_login_attempts where key=tries.key;
+  update public.fr_login_attempts set failures=failures-1 where key='ip:'||p_ip;
+  return jsonb_build_object('status','ok','project',found_project,
+    'email',(select email from public.fr_members where project_id=found_project limit 1));
+end $$;
+revoke all on function public.fr_login(text,text,text) from public,anon,authenticated;
+grant execute on function public.fr_login(text,text,text) to service_role;
+-- Al cambiar o quitar los datos de entrada, se cierran las sesiones que ya estaban abiertas.
+create function fr_private.close_sessions() returns trigger language plpgsql security definer set search_path='' as $$
+begin delete from public.fr_members where project_id=old.project_id; return null; end $$;
+create trigger close_sessions after update or delete on public.fr_access for each row execute function fr_private.close_sessions();
 
 -- Fotos, videos y PDF: depósito privado. La primera carpeta es el id de la obra.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)

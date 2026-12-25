@@ -16,7 +16,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
-| Portal de clientes ("Mi obra") | Construido, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. **Falta conectarlo a Supabase**: hoy nadie puede entrar ni se guarda nada. |
+| Portal de clientes ("Mi obra") | Construido, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. **Falta conectarlo a Supabase**: hoy nadie puede entrar ni se guarda nada. El cliente entrará con número de factura y los últimos 4 números de su teléfono. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -49,12 +49,15 @@ Lo más reciente va arriba.
   El balance es la suma de los estimados aprobados menos los pagos. No cobra en línea.
   Reemplaza las pantallas simuladas de cliente, invitado, equipo y administración de
   `demo.html`. Por ahora todo el equipo tiene los mismos permisos.
+- El cliente entra con su número de factura y los últimos 4 números de su teléfono (lo
+  pidió el dueño). El equipo entra con correo y contraseña. La base de datos bloquea la
+  entrada tras varios intentos fallidos.
   - Probado en una copia local con la obra de ejemplo: vista del cliente en tamaño de
     teléfono, en español e inglés, y vista del equipo en computadora, en español. Las reglas
     de acceso se probaron en un PostgreSQL temporal: cada cliente vio solo su obra y no
     pudo cambiar pagos, estimados ni avances.
   - Sin probar: la conexión con un proyecto real de Supabase, la subida real de archivos y
-    los enlaces de acceso.
+    la entrada de clientes.
 - Al dueño no le salieron las sugerencias de dirección en el formulario. Causa: la búsqueda
   de autocompletar de Geoapify a veces tarda o responde vacío aunque tenga la dirección; se
   repitió el fallo en la página real con la misma dirección. Ahora se consultan a la vez

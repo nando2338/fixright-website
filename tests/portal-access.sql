@@ -24,7 +24,8 @@ insert into public.fr_payments(project_id,amount_usd) select id,250 from public.
 insert into storage.objects(bucket_id,name) select 'fixright-obras',id||'/a.jpg' from public.fr_projects;
 -- Una foto no puede colgar del avance de otra obra.
 select pg_temp.denied($$insert into public.fr_media(project_id,update_id,kind,path) select '22222222-2222-2222-2222-222222222222',id,'photo','22222222-2222-2222-2222-222222222222/b.jpg' from public.fr_updates where project_id='11111111-1111-1111-1111-111111111111'$$);
--- Ni siquiera el equipo da accesos desde el navegador: eso pasa por Netlify.
+-- El equipo escribe factura y teléfono; la sesión del cliente la abre solo Netlify.
+insert into public.fr_access(project_id,invoice,phone4) values('11111111-1111-1111-1111-111111111111','FR-1024','4821'),('22222222-2222-2222-2222-222222222222','FR-1025','0007');
 select pg_temp.denied($$insert into public.fr_members(project_id,user_id,email) values('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-0000000000c1','x')$$);
 set role service_role;
 insert into public.fr_members(project_id,user_id,email) values('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-0000000000c1','c1@example.com'),('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-0000000000c2','c2@example.com');
@@ -40,7 +41,7 @@ insert into public.fr_suggestions(project_id,body) values('11111111-1111-1111-11
 select pg_temp.rows('public.'||t,1) from unnest(array['fr_projects','fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
 select pg_temp.rows('public.'||t||$$ where project_id='22222222-2222-2222-2222-222222222222'$$,0) from unnest(array['fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
 select pg_temp.rows('storage.objects',1);
-select pg_temp.rows('public.fr_staff',0);
+select pg_temp.rows('public.'||t,0) from unnest(array['fr_staff','fr_access','fr_login_attempts']) t;
 select pg_temp.denied(q) from unnest(array[
   $$insert into public.fr_suggestions(project_id,body) values('22222222-2222-2222-2222-222222222222','x')$$,
   $$insert into public.fr_suggestions(project_id,body,status) values('11111111-1111-1111-1111-111111111111','x','accepted')$$,
@@ -56,17 +57,21 @@ select pg_temp.denied(q) from unnest(array[
   $$insert into public.fr_updates(project_id,progress,note) values('11111111-1111-1111-1111-111111111111',1,'x')$$,
   $$delete from public.fr_media$$,
   $$insert into public.fr_members(project_id,user_id,email) values('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-0000000000c1','x')$$,
+  $$select public.fr_login('FR-1025','0007','x')$$,
+  $$insert into public.fr_access(project_id,invoice,phone4) values('22222222-2222-2222-2222-222222222222','Z1','1111')$$,
+  $$update public.fr_access set phone4='1111'$$,
+  $$delete from public.fr_login_attempts$$,
   $$insert into public.fr_staff(user_id) values('00000000-0000-0000-0000-0000000000c1')$$,
   $$insert into storage.objects(bucket_id,name) values('fixright-obras','11111111-1111-1111-1111-111111111111/x.jpg')$$,
   $$delete from storage.objects$$]) q;
 
 -- Una cuenta sin obra no ve nada; sin sesión no hay ni permiso de lectura.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ff');
-select pg_temp.rows('public.'||t,0) from unnest(array['fr_staff','fr_projects','fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
+select pg_temp.rows('public.'||t,0) from unnest(array['fr_staff','fr_projects','fr_members','fr_access','fr_login_attempts','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
 select pg_temp.rows('storage.objects',0);
 set role anon;
 select pg_temp.as_user('');
-select pg_temp.denied('select * from public.'||t) from unnest(array['fr_staff','fr_projects','fr_members','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
+select pg_temp.denied('select * from public.'||t) from unnest(array['fr_staff','fr_projects','fr_members','fr_access','fr_login_attempts','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;
 
 -- El equipo ve las dos obras y contesta.
 set role authenticated;
@@ -76,5 +81,36 @@ select pg_temp.rows('public.fr_suggestions',2);
 update public.fr_suggestions set status='accepted',reply='Ok';
 delete from public.fr_updates;
 select pg_temp.rows('public.fr_media',2);
+
+-- Entrada con factura y teléfono.
+create function pg_temp.login(inv text,pin text,ip text,want text) returns void language plpgsql as $$
+declare r jsonb:=public.fr_login(inv,pin,ip); begin if r->>'status'<>want then raise exception '% % % dio %, se esperaba %',inv,pin,ip,r,want; end if; end $$;
+set role service_role;
+select pg_temp.login('#fr 1024','4821','a','ok');
+select pg_temp.login('FR-1025','4821','a','wrong');
+select pg_temp.login('FR-1025','0007','a','ok');
+-- Cinco fallos cierran una hora, aunque después acierte y venga de otra conexión.
+select pg_temp.login('FR-1024','0000','b'||n,'wrong') from generate_series(1,5) n;
+select pg_temp.login('FR-1024','4821','c','locked');
+select pg_temp.login('NOEXISTE','0000','n'||n,'wrong') from generate_series(1,5) n;
+select pg_temp.login('NOEXISTE','0000','c','locked');
+-- Pasa la hora; cinco fallos más la cierran hasta que el equipo la desbloquee.
+reset role; update public.fr_login_attempts set locked_until=now()-interval '1 minute' where key='inv:FR1024'; set role service_role;
+select pg_temp.login('FR-1024','0000','d'||n,'wrong') from generate_series(1,5) n;
+reset role; update public.fr_login_attempts set since=now()-interval '90 days' where key='inv:FR1024'; set role service_role;
+select pg_temp.login('FR-1024','4821','c','locked');
+set role authenticated;
+delete from public.fr_login_attempts where key='inv:FR1024';
+set role service_role;
+select pg_temp.login('FR-1024','4821','c','ok');
+-- Una conexión que prueba muchas facturas también se cierra.
+select pg_temp.login('X'||n,'0000','robot','wrong') from generate_series(1,20) n;
+select pg_temp.login('FR-1025','0007','robot','locked');
+select pg_temp.login('FR-1025','0007','c','ok');
+-- Cambiar el teléfono corta la sesión abierta.
+set role authenticated;
+update public.fr_access set phone4='9999' where invoice_key='FR1024';
 reset role;
+select pg_temp.rows($$public.fr_members where project_id='11111111-1111-1111-1111-111111111111'$$,0);
+select pg_temp.rows('public.fr_members',1);
 \echo AISLAMIENTO OK

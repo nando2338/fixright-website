@@ -31,11 +31,11 @@ const choices=x=>Object.entries(x).map(([value,label])=>[value,label()]);
 const ERRORS={
   network:()=>txt('No connection. Check your internet and try again.','Sin conexión. Revisa tu internet e intenta de nuevo.'),
   credentials:()=>txt('The email or password is not correct.','El correo o la contraseña no son correctos.'),
-  link:()=>txt('This link has expired or was already used. Ask FixRight for a new one.','Este enlace venció o ya se usó. Pídele uno nuevo a FixRight.'),
-  password:()=>txt('Choose a different password with at least 10 characters.','Elige otra contraseña de al menos 10 caracteres.'),
+  invoice:()=>txt('The invoice number or the phone digits do not match. Check them and try again.','El número de factura o los números del teléfono no coinciden. Revísalos e intenta de nuevo.'),
+  locked:()=>txt('Too many attempts. Wait an hour or call us at (786) 956-7489.','Demasiados intentos. Espera una hora o llámanos al (786) 956-7489.'),
+  taken:()=>txt('Another project already uses that invoice number.','Otra obra ya usa ese número de factura.'),
   large:()=>txt('That file is larger than 50 MB. Shorten the video or record it in lower quality.','Ese archivo pesa más de 50 MB. Recorta el video o grábalo en menor calidad.'),
   type:()=>txt('That file type cannot be used. Choose JPG photos, MP4 or MOV videos, or a PDF.','Ese tipo de archivo no se puede usar. Elige fotos JPG, videos MP4 o MOV, o un PDF.'),
-  disabled:()=>txt('Access links are not set up in Netlify yet.','Los enlaces de acceso aún no están configurados en Netlify.'),
   failed:()=>txt('We could not complete this. Try again.','No se pudo completar. Intenta de nuevo.')
 };
 const explain=e=>(ERRORS[e instanceof PortalError?e.code:'failed']||ERRORS.failed)();
@@ -85,28 +85,23 @@ const empty=text=>h('p',{className:'p-empty'},text);
 const show=(...nodes)=>root.replaceChildren(...nodes.flat().filter(Boolean));
 const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash;};
 
+const PHONE={inputMode:'numeric',pattern:'[0-9]{4}',maxLength:4,autocomplete:'off',title:'1234'};
 function login(){
   turn++;current=null;
-  show(h('h1',{},txt('My project','Mi obra')),
-    h('p',{className:'p-lead'},txt('Sign in to see the progress, photos, estimates and payments of your project.','Entra para ver los avances, las fotos, los estimados y los pagos de tu obra.')),
-    form([
+  const team=location.hash==='#equipo';
+  show(h('h1',{},team?txt('FixRight team','Equipo FixRight'):txt('My project','Mi obra')),
+    !team&&h('p',{className:'p-lead'},txt('Sign in to see the progress, photos, estimates and payments of your project.','Entra para ver los avances, las fotos, los estimados y los pagos de tu obra.')),
+    team?form([
       {name:'email',label:txt('Email','Correo'),type:'email',required:true,autocomplete:'username'},
       {name:'password',label:txt('Password','Contraseña'),type:'password',required:true,autocomplete:'current-password'}
-    ],async v=>{await store.signIn(v.email,v.password);await route();},txt('Sign in','Entrar')),
-    h('p',{},txt('First time here, or forgot your password? Ask us for a private link: ','¿Es tu primera vez u olvidaste tu contraseña? Pídenos un enlace privado: '),h('a',{href:'sms:+17869567489'},'(786) 956-7489')),
-    h('p',{},h('a',{href:'portal.html?ejemplo'},txt('See a sample project','Ver una obra de ejemplo'))));
-}
-function welcome(access,type){
-  turn++;let used=false;
-  show(h('h1',{},txt('Welcome','Te damos la bienvenida')),
-    h('p',{className:'p-lead'},txt('Choose the password you will use to see your project.','Elige la contraseña con la que vas a entrar a ver tu obra.')),
-    form([{name:'password',label:txt('New password','Contraseña nueva'),type:'password',required:true,minLength:10,autocomplete:'new-password',hint:txt('At least 10 characters.','Al menos 10 caracteres.')}],
-      async v=>{
-        if(!used){await store.useLink(access,type);used=true;}
-        await store.setPassword(v.password);
-        history.replaceState(null,'',location.pathname);await route();
-      },txt('Save and enter','Guardar y entrar')),
-    h('p',{},h('a',{href:'portal.html'},txt('I already have a password','Ya tengo contraseña'))));
+    ],async v=>{await store.signIn(v.email,v.password);history.replaceState(null,'',location.pathname);await route();},txt('Sign in','Entrar'))
+    :form([
+      {name:'invoice',label:txt('Invoice number','Número de factura'),required:true,maxLength:40,autocomplete:'off',hint:txt('It is on the invoice FixRight gave you.','Está en la factura que te dio FixRight.')},
+      {name:'phone4',label:txt('Last 4 digits of your phone','Últimos 4 números de tu teléfono'),required:true,...PHONE}
+    ],async v=>{await store.clientSignIn(v.invoice,v.phone4);await route();},txt('See my project','Ver mi obra')),
+    !team&&h('p',{},txt('Cannot get in? Call us at ','¿No puedes entrar? Llámanos al '),h('a',{href:'tel:+17869567489'},'(786) 956-7489')),
+    h('p',{},h('a',{href:'portal.html?ejemplo'},txt('See a sample project','Ver una obra de ejemplo'))),
+    h('p',{},team?h('a',{href:'#'},txt('I am a client','Soy cliente')):h('a',{href:'#equipo'},txt('FixRight team','Equipo FixRight'))));
 }
 function topBar(){
   if(demo){
@@ -137,7 +132,7 @@ function list(projects){
         h('span',{className:'p-row'},h('strong',{},p.title),chip(PROJECT[p.status](),p.status),staff&&p.unread>0&&chip(p.unread+' '+txt(p.unread===1?'new suggestion':'new suggestions',p.unread===1?'sugerencia nueva':'sugerencias nuevas'),'new')),
         p.address&&h('span',{className:'p-dim'},p.address),progress(p.progress),
         t.agreed>0&&h('span',{className:'p-dim'},txt('Balance: ','Balance: ')+money(t.balance))));
-    })):empty(staff?txt('Create your first project to begin.','Crea tu primera obra para empezar.'):txt('Your account does not have a project yet. Call us at (786) 956-7489.','Tu cuenta todavía no tiene una obra. Llámanos al (786) 956-7489.')));
+    })):empty(txt('Create your first project to begin.','Crea tu primera obra para empezar.')));
 }
 
 const reload=()=>route();
@@ -242,26 +237,20 @@ const TABS={
         {name:'status',label:txt('Status','Estado'),value:s.status==='new'?'reviewing':s.status,options:choices(SUGGESTION).slice(1)}],
         async v=>{await store.save('suggestions',{id:s.id,...v});await reload();},txt('Save reply','Guardar respuesta'),close),'plain'))))):staff&&empty(txt('The client has not sent suggestions yet.','El cliente aún no ha enviado sugerencias.'))]},
   acceso:{staff:true,label:()=>txt('Details and access','Datos y acceso'),draw(p){
-    
-    const invite=async email=>{
-      const link=await store.invite(p.id,email);
-      await refresh();
-      // The screen was redrawn with the new client; the link goes on the new one.
-      const spot=root.querySelector('.p-link');
-      const input=h('input',{readOnly:true,value:link,'aria-label':txt('Private link','Enlace privado'),onfocus:e=>e.target.select()});
-      const message=txt('Hi! This is your private link to see your project with FixRight: ','¡Hola! Este es tu enlace privado para ver tu obra con FixRight: ')+link;
-      spot.replaceChildren(h('strong',{},txt('Link for ','Enlace para ')+email),input,
-        h('p',{className:'p-dim'},txt('Send it only to this client. It works once and expires in 24 hours.','Envíalo solo a este cliente. Sirve una vez y vence en 24 horas.')),
-        h('div',{className:'p-row'},button(txt('Copy link','Copiar enlace'),async()=>{await navigator.clipboard.writeText(link);input.select();},'main'),h('a',{className:'p-btn p-plain',href:'sms:?&body='+encodeURIComponent(message)},txt('Send by text','Enviar por mensaje'))));
-      spot.classList.add('p-item');
-    };
+    const a=p.access;
+    const edit=(label,kind)=>opener(label,close=>form([
+      {name:'invoice',label:txt('Invoice number','Número de factura'),value:a?.invoice,required:true,maxLength:40,pattern:'.*[A-Za-z0-9].*'},
+      {name:'phone4',label:txt('Last 4 digits of the client’s phone','Últimos 4 números del teléfono del cliente'),value:a?.phone4,required:true,...PHONE}],
+      async v=>{await store.saveAccess(p.id,v);await reload();},txt('Save access','Guardar acceso'),close),kind);
+    const message=txt('Hi! You can follow your project with FixRight at https://fixrightga.com/portal.html. Sign in with your invoice number and the last 4 digits of your phone.','¡Hola! Puedes seguir tu obra con FixRight en https://fixrightga.com/portal.html. Entra con tu número de factura y los últimos 4 números de tu teléfono.');
     return [
-      h('h2',{},txt('Clients with access','Clientes con acceso')),
-      h('div',{className:'p-link',role:'status'}),
-      p.members.length?h('ul',{className:'p-list'},p.members.map(m=>h('li',{className:'p-item'},h('strong',{},m.email),h('div',{className:'p-row p-tools'},
-        button(txt('New link','Enlace nuevo'),()=>invite(m.email)),
-        button(txt('Remove access','Quitar acceso'),async()=>{if(!confirm(txt('Remove this client’s access to the project?','¿Quitarle a este cliente el acceso a la obra?')))return;await store.remove('members',m);await reload();}))))):empty(txt('No client can see this project yet.','Ningún cliente puede ver esta obra todavía.')),
-      opener(txt('Give access to a client','Dar acceso a un cliente'),close=>form([{name:'email',label:txt('Client’s email','Correo del cliente'),type:'email',required:true,maxLength:200}],v=>invite(v.email.toLowerCase()),txt('Create private link','Crear enlace privado'),close)),
+      h('h2',{},txt('Client access','Entrada del cliente')),
+      a?h('div',{className:'p-item'},
+        h('p',{className:'p-text'},txt('Invoice: ','Factura: '),h('strong',{},a.invoice),h('br'),txt('Phone ends in: ','Teléfono termina en: '),h('strong',{},a.phone4)),
+        a.locked&&h('div',{className:'p-row'},chip(txt('Locked after several failed attempts','Bloqueada por varios intentos fallidos'),'pending'),button(txt('Unlock','Desbloquear'),async()=>{await store.unlock(a);await reload();})),
+        h('div',{className:'p-row p-tools'},edit(txt('Edit','Editar'),'plain'),h('a',{className:'p-btn p-plain',href:'sms:?&body='+encodeURIComponent(message)},txt('Text the instructions','Enviar instrucciones por mensaje')),
+          button(txt('Remove access','Quitar acceso'),async()=>{if(!confirm(txt('Remove the client’s access to this project?','¿Quitarle al cliente el acceso a esta obra?')))return;await store.saveAccess(p.id,null);await reload();})))
+      :[empty(txt('The client cannot get in yet. Add the invoice number and the last 4 digits of their phone.','El cliente todavía no puede entrar. Agrega el número de factura y los últimos 4 números de su teléfono.')),edit(txt('Give access to the client','Dar acceso al cliente'),'main')],
       h('h2',{},txt('Project details','Datos de la obra')),
       form(projectFields(p),async v=>{await store.save('projects',{id:p.id,...datesOrNull(v)});await reload();},txt('Save changes','Guardar cambios'))];
   }}
@@ -277,17 +266,11 @@ function draw(p,tab){
       h('dl',{},fact(txt('Approved total','Total aprobado'),t.agreed?money(t.agreed):'—'),fact(txt('Paid','Pagado'),money(t.paid)),
         t.agreed&&t.balance<0?fact(txt('Credit','Saldo a favor'),money(-t.balance),'p-due'):fact(txt('Balance','Balance pendiente'),t.agreed?money(t.balance):'—','p-due'))),
     h('nav',{className:'p-tabs','aria-label':txt('Project sections','Secciones de la obra')},names.map(([key,x])=>h('a',{href:'#obra/'+p.id+'/'+key,'aria-current':key===tab?'page':null},x.label(),staff&&key==='sugerencias'&&p.unread>0&&h('span',{className:'p-count'},String(p.unread))))),
-    h('div',{className:'p-body'},TABS[tab].draw(p).flat().filter(Boolean)));
+    h('div',{className:'p-body'},TABS[tab].draw(p).flat(2).filter(Boolean)));
   const nav=root.querySelector('.p-tabs'),on=nav.querySelector('[aria-current]');
   nav.scrollLeft=on.offsetLeft-nav.offsetLeft-20;
 }
-async function refresh(){
-  const p=await store.project(current.id);
-  if(p){current.project=p;loadedAt=Date.now();draw(p,current.tab);}
-}
 async function route(){
-  const hash=new URLSearchParams(location.hash.slice(1));
-  if(!demo&&hash.get('access'))return welcome(hash.get('access'),hash.get('type')==='recovery'?'recovery':'invite');
   if(!store.signedIn())return login();
   const mine=++turn;
   if(!root.childElementCount)show(h('p',{role:'status'},txt('Loading…','Cargando…')));
@@ -302,6 +285,8 @@ async function route(){
     if(!id||!staff){
       const projects=await store.projects();
       if(mine!==turn)return;
+      // FixRight changed or removed this client's access.
+      if(!staff&&!projects.length){await store.signOut();return login();}
       many=projects.length>1;
       if(!id&&(staff||projects.length!==1)){current=null;return list(projects);}
       id||=projects[0].id;

@@ -6,14 +6,19 @@ sigue en `portal.html?ejemplo`.
 
 ## Cómo funciona
 
-- **Equipo:** entra con su correo, crea la obra y carga avances, fotos, videos,
-  estimados y pagos. En "Datos y acceso" escribe el correo del cliente y recibe un
-  enlace privado para enviárselo por mensaje. El portal no envía correos.
-- **Cliente:** abre el enlace, elige su contraseña y ve solo su obra. Puede enviar
-  sugerencias. No puede cambiar montos, avances ni fotos.
+- **Equipo:** entra con correo y contraseña en `portal.html#equipo`, crea la obra y carga
+  avances, fotos, videos, estimados y pagos. En "Datos y acceso" pone el número de
+  factura y los últimos 4 números del teléfono del cliente.
+- **Cliente:** entra con esos dos datos (así lo pidió el dueño) y ve solo su obra. Puede
+  enviar sugerencias. No puede cambiar montos, avances ni fotos.
+- **Bloqueo por intentos:** lo cuenta la base de datos (`fr_login`), no la página. Cinco
+  fallos seguidos cierran la factura una hora; diez, hasta que el equipo toque
+  "Desbloquear". Una misma conexión puede fallar 20 veces al día.
+- **Riesgo aceptado:** cuatro números son una clave corta. Quien conozca la factura y el
+  teléfono de un cliente puede ver su obra. No guardar allí códigos de acceso a la casa.
+- Al cambiar o quitar los datos de entrada se cierran las sesiones abiertas de ese cliente.
 - **Balance:** estimados aprobados menos pagos registrados. Los estimados por aprobar
   no suman. El avance es el del reporte con la fecha más reciente.
-- **Contraseña olvidada:** el equipo crea un "Enlace nuevo".
 
 ## Conectar Supabase
 
@@ -22,9 +27,8 @@ sigue en `portal.html?ejemplo`.
    `fixright_booking_slots`, vacía, que no choca con las del portal.
 2. En SQL Editor, ejecutar una vez `fixright-home-renovations/supabase/fixright.sql`.
 3. En Authentication:
-   - Apagar el registro libre ("Allow new users to sign up"). Solo se entra con enlace.
+   - Apagar el registro libre ("Allow new users to sign up").
    - Contraseña mínima: 10 caracteres.
-   - Vencimiento de los enlaces de correo (Email OTP expiration): 86400 segundos.
 4. Crear la cuenta del dueño en Authentication > Users y agregarla al equipo:
    `insert into public.fr_staff(user_id) select id from auth.users where email='CORREO';`
    Así se agrega también a cualquier otra persona del equipo.

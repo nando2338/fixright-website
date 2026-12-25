@@ -42,7 +42,7 @@
 .p-form{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;margin:0 0 20px;max-width:620px}
 .p-form label{margin:0 0 14px}
 .p-form small{display:block;font-weight:400;color:#4a6072;margin-top:4px}
-.p-form input,.p-form select,.p-link input{font:inherit;font-size:16px;min-height:44px;margin-top:4px}
+.p-form input,.p-form select{font:inherit;font-size:16px;min-height:44px;margin-top:4px}
 .p-form textarea{font-size:16px;margin-top:4px}
 .p-form select{display:block;width:100%;padding:.6rem;border:1px solid #728494;border-radius:.35rem;background:#fff;color:inherit}
 .p-form .p-note{margin-top:10px}
@@ -54,7 +54,6 @@
 .portal .p-project{display:block;background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;margin:0 0 14px;text-decoration:none;color:var(--ink)}
 .portal .p-project:hover{border-color:#bd8d42}.p-project strong{font-size:19px}.p-project>.p-dim{display:block}
 .p-reply{background:#e9eeed;border-radius:8px;padding:12px 16px;margin-top:10px}.p-reply p{margin:2px 0 0}
-.p-link.p-item{background:#e9eeed;border:0;border-radius:8px;padding:16px;margin-bottom:16px}
 .p-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
 .p-gallery.p-large{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:20px 14px}
 .p-gallery figure{margin:0;min-width:0}
