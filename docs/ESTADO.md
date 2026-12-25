@@ -16,7 +16,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
 | Citas desde el teléfono (Luna) | La versión publicada en Retell (V0) **sí agenda**, directo en Google Calendar y sin pasar por este repositorio. Probado por chat en Retell, no con una llamada. |
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
-| Portal de clientes ("Mi obra") | Publicado, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify y la cuenta del dueño es la administradora. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
+| Portal de clientes ("Mi obra") | Publicado, con una obra de ejemplo. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -29,9 +29,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 3. **Textos de Luna en Retell:** en V0, la función de agendar todavía dice que es
    un borrador que no debe usarse con clientes, y Luna dice que la fecha está
    "pendiente" aunque ya la agendó. Hay que aclarar ambos textos y probar con una llamada.
-4. **Portal de clientes:** que el administrador pueda dar y quitar acceso a otros
-   administradores desde el portal, cada uno con su correo y contraseña (lo pidió el dueño).
-   Hoy eso solo se hace en Supabase. También los perfiles de empleados, cuando el dueño decida
+4. **Portal de clientes:** los perfiles de empleados, cuando el dueño decida
    qué pueden ver. Detalles en [portal-clientes.md](portal-clientes.md).
 5. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
@@ -44,6 +42,15 @@ Lo más reciente va arriba.
 
 ### 24 de diciembre de 2026
 
+- A pedido del dueño, desde "Administradores" en su portal puede dar y quitar acceso a otros
+  administradores. El portal crea un enlace que el dueño envía; la otra persona elige con él
+  su propia contraseña. Solo el dueño puede hacerlo, y nadie puede quitarlo a él.
+  - Probado: pruebas automáticas, permisos en un PostgreSQL temporal y las pantallas en tamaño
+    de teléfono con respuestas simuladas.
+  - En Supabase se ejecutó `administradores.sql`; la cuenta del dueño quedó marcada como tal.
+  - Probado en la vista previa con el Supabase real y un administrador inventado, ya borrado:
+    creó su contraseña con el enlace, entró y vio las obras. No pudo agregar administradores ni
+    quitar al dueño. El enlace no sirvió dos veces. Al quitarle el acceso dejó de entrar.
 - Se construyó la plataforma para clientes en "Mi obra" (`portal.html`), a pedido del
   dueño: avances con porcentaje, fotos, videos, estimados, pagos, balance y sugerencias
   con respuesta. El equipo usa la misma página para cargar la información y dar acceso.

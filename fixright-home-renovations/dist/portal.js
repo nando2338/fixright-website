@@ -7,7 +7,7 @@ const root=document.getElementById('mi-obra');
 const live=!!(projectURL&&publishableKey);
 const demo=!live||new URLSearchParams(location.search).has('ejemplo');
 const store=demo?sampleStore(txt):liveStore(projectURL,publishableKey);
-let staff=false,current=null,loadedAt=0,turn=0;
+let staff=false,owner=false,current=null,loadedAt=0,turn=0;
 
 function h(tag,props,...children){
   const n=document.createElement(tag);
@@ -34,6 +34,10 @@ const ERRORS={
   invoice:()=>txt('The invoice number or the phone digits do not match. Check them and try again.','El número de factura o los números del teléfono no coinciden. Revísalos e intenta de nuevo.'),
   locked:()=>txt('Too many attempts. Wait an hour or call us at (786) 956-7489.','Demasiados intentos. Espera una hora o llámanos al (786) 956-7489.'),
   taken:()=>txt('Another project already uses that invoice number.','Otra obra ya usa ese número de factura.'),
+  email:()=>txt('That email already has an account.','Ese correo ya tiene una cuenta.'),
+  link:()=>txt('This link was already used or has expired. Ask FixRight’s owner for a new one.','Este enlace ya se usó o venció. Pídele uno nuevo al dueño de FixRight.'),
+  weak:()=>txt('Choose a different password: longer and not one you already used.','Elige otra contraseña: más larga y que no hayas usado antes.'),
+  match:()=>txt('The two passwords are not the same.','Las dos contraseñas no son iguales.'),
   large:()=>txt('That file is larger than 50 MB. Shorten the video or record it in lower quality.','Ese archivo pesa más de 50 MB. Recorta el video o grábalo en menor calidad.'),
   type:()=>txt('That file type cannot be used. Choose JPG photos, MP4 or MOV videos, or a PDF.','Ese tipo de archivo no se puede usar. Elige fotos JPG, videos MP4 o MOV, o un PDF.'),
   failed:()=>txt('We could not complete this. Try again.','No se pudo completar. Intenta de nuevo.')
@@ -130,6 +134,7 @@ const datesOrNull=v=>({...v,start_date:v.start_date||null,target_date:v.target_d
 
 function list(projects){
   show(topBar(),h('h1',{},staff?txt('Clients and projects','Clientes y obras'):txt('My projects','Mis obras')),
+    owner&&h('p',{},h('a',{href:'#administradores'},txt('Administrators','Administradores'))),
     staff&&opener(txt('New client','Nuevo cliente'),close=>{
       let made; // Kept so that correcting a repeated invoice does not create the project twice.
       return form([...clientFields(),...projectFields()],async({name,phone,invoice,...v})=>{
@@ -148,6 +153,39 @@ function list(projects){
 }
 
 const reload=()=>route();
+// Whoever opens this link chooses their own password. It is not used until they press the button.
+function welcome(link){
+  turn++;current=null;
+  show(h('h1',{},txt('FixRight team','Equipo FixRight')),h('p',{className:'p-lead'},txt('Create your password to manage FixRight’s projects.','Crea tu contraseña para administrar las obras de FixRight.')),
+    form([
+      {name:'password',label:txt('New password','Contraseña nueva'),type:'password',required:true,minLength:10,maxLength:72,autocomplete:'new-password',hint:txt('At least 10 characters.','Al menos 10 caracteres.')},
+      {name:'again',label:txt('Repeat the password','Repite la contraseña'),type:'password',required:true,autocomplete:'new-password'}
+    ],async v=>{
+      if(v.password!==v.again)throw new PortalError('match');
+      await store.choosePassword(link,v.password);history.replaceState(null,'',location.pathname);await route();
+    },txt('Save and sign in','Guardar y entrar')));
+}
+function team(members,made){
+  const send=(token,name)=>team(members,{name,url:location.origin+location.pathname+'#invitacion/'+token});
+  const message=made&&txt('Hi! Create your password for the FixRight portal here: ','¡Hola! Crea tu contraseña para el portal de FixRight aquí: ')+made.url;
+  show(topBar(),h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('Administrators','Administradores')),
+    h('p',{className:'p-lead'},txt('They see and change every client, payment and photo. Only you can add or remove them.','Ven y cambian todos los clientes, pagos y fotos. Solo tú puedes agregarlos o quitarlos.')),
+    made&&h('div',{className:'p-item p-reply',role:'status'},h('strong',{},txt('Link for ','Enlace para ')+made.name),
+      h('p',{className:'p-text'},txt('Send it only to that person. With it they choose their password. It works once and expires in one hour.','Envíalo solo a esa persona. Con él elige su contraseña. Sirve una vez y vence en una hora.')),
+      h('input',{type:'text',readOnly:true,value:made.url,'aria-label':txt('Link','Enlace'),onfocus:e=>e.target.select()}),
+      h('div',{className:'p-row p-tools'},button(txt('Copy link','Copiar enlace'),async()=>{await navigator.clipboard.writeText(made.url);root.querySelector('.p-reply .p-note').textContent=txt('Copied','Copiado');},'main'),
+        h('a',{className:'p-btn p-plain',href:'sms:?&body='+encodeURIComponent(message)},txt('Send by text','Enviar por mensaje')))),
+    opener(txt('Add administrator','Agregar administrador'),close=>form([
+      {name:'name',label:txt('Name','Nombre'),required:true,maxLength:120,autocomplete:'off'},
+      {name:'email',label:txt('Email','Correo'),type:'email',required:true,maxLength:200,autocomplete:'off',hint:txt('They sign in with it.','Con él va a entrar.')}
+    ],async v=>{const token=await store.staffLink(v);members=await store.team();send(token,v.name);},txt('Create access','Crear acceso'),close)),
+    h('ul',{className:'p-list'},members.map(m=>h('li',{className:'p-item'},
+      h('div',{className:'p-row'},h('strong',{},m.name||m.email),m.owner?chip(txt('Owner','Dueño'),'active'):!m.entered&&chip(txt('Has not signed in yet','Todavía no ha entrado'),'pending')),
+      m.name&&h('span',{className:'p-dim'},m.email),
+      !m.owner&&h('div',{className:'p-row p-tools'},
+        button(txt('New password link','Enlace para nueva contraseña'),async()=>send(await store.staffLink({user:m.user_id}),m.name)),
+        button(txt('Remove access','Quitar acceso'),async()=>{if(!confirm(txt('Remove access for ','¿Quitarle el acceso a ')+m.name+'?'))return;await store.removeStaff(m.user_id);team(await store.team());}))))));
+}
 const erase=(kind,row,question)=>button(txt('Delete','Borrar'),async()=>{if(!confirm(question))return;await store.remove(kind,row);await reload();});
 const tools=(...items)=>staff&&h('div',{className:'p-row p-tools'},items);
 const editor=(build)=>opener(txt('Edit','Editar'),build,'plain');
@@ -280,11 +318,13 @@ function draw(p,tab){
   nav.scrollLeft=on.offsetLeft-nav.offsetLeft-20;
 }
 async function route(){
+  if(!demo&&location.hash.startsWith('#invitacion/'))return welcome(location.hash.slice(12));
   if(!store.signedIn())return login();
   const mine=++turn;
   if(!root.childElementCount)show(h('p',{role:'status'},txt('Loading…','Cargando…')));
   try{
-    staff=await store.isStaff();
+    const role=await store.role();staff=!!role;owner=!!role?.owner;
+    if(owner&&location.hash==='#administradores'){const members=await store.team();if(mine===turn){current=null;team(members);}return;}
     let [,id,tab]=location.hash.slice(1).split('/');
     if(!location.hash.startsWith('#obra/'))id='';
     if(!TABS[tab]||(TABS[tab].staff&&!staff))tab='avances';

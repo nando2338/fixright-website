@@ -13,7 +13,7 @@ sql=("$bin/psql" -h "$dir" -U postgres -q -v ON_ERROR_STOP=1 -o /dev/null)
 "${run[@]}" "${sql[@]}" <<'SQL'
 create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create schema storage;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key,email varchar(255),last_sign_in_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
@@ -25,4 +25,5 @@ grant all on storage.objects to anon,authenticated;
 alter default privileges in schema public grant all on tables to anon,authenticated,service_role;
 SQL
 "${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/fixright.sql
+"${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/administradores.sql
 "${run[@]}" "${sql[@]}" < tests/portal-access.sql

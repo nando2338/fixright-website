@@ -19,7 +19,7 @@ const TABLES={updates:'fr_updates',media:'fr_media',estimates:'fr_estimates',pay
 export class PortalError extends Error{constructor(code){super(code);this.code=code;}}
 
 export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStorage}={}){
-  let session=null,refreshing=null;
+  let session=null,refreshing=null,invited=null;
   try{session=JSON.parse(storage.getItem(KEY));}catch{}
   const keep=s=>{
     session=s&&{access:s.access_token,refresh:s.refresh_token,until:Date.now()+(s.expires_in-60)*1000};
@@ -65,7 +65,31 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
       throw new PortalError(r.status===429?'locked':r.status===401||r.status===400?'invoice':'failed');
     },
     async signOut(){try{await raw('/auth/v1/logout?scope=local','POST',{},session?.access);}catch{}keep(null);},
-    async isStaff(){return (await api('/rest/v1/fr_staff?select=role&role=eq.admin')).length>0;},
+    // The administrator's own row: {owner} or nothing.
+    async role(){return (await api('/rest/v1/fr_staff?select=owner&role=eq.admin'))[0]||null;},
+    team:()=>api('/rest/v1/rpc/fr_team','POST',{}),
+    async removeStaff(user){if(!await api('/rest/v1/rpc/fr_team_remove','POST',{p_user:user}))throw new PortalError('failed');},
+    // A new administrator ({name,email}) or a new link for one already on the list ({user}).
+    async staffLink(row){
+      const r=await fetcher('/api/fixright-portal-staff',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await token()},body:JSON.stringify(row)}).catch(()=>{throw new PortalError('network');});
+      const data=await r.json().catch(()=>({}));
+      if(data.status==='ok')return data.token;
+      if(data.status==='signin')keep(null);
+      throw new PortalError({signin:'signin',taken:'email'}[data.status]||'failed');
+    },
+    // The link works once, so its session is kept in case the password has to be corrected.
+    async choosePassword(link,password){
+      if(invited?.link!==link){
+        const r=await raw('/auth/v1/verify','POST',{type:'recovery',token_hash:link});
+        if(r.status>=500||r.status===429)throw new PortalError('failed');
+        if(!r.ok)throw new PortalError('link');
+        invited={link,session:await r.json()};
+      }
+      const r=await raw('/auth/v1/user','PUT',{password},invited.session.access_token);
+      if(r.status===422)throw new PortalError('weak');
+      if(!r.ok)throw new PortalError('failed');
+      keep(invited.session);invited=null;
+    },
     async projects(){
       const rows=await api('/rest/v1/fr_projects?select=*,updates:fr_updates(progress,happened_on,created_at),estimates:fr_estimates(amount_usd,status,issued_on,created_at),payments:fr_payments(amount_usd,paid_on,created_at),suggestions:fr_suggestions(status,created_at),access:fr_access(name,invoice)&order=created_at.desc');
       return rows.map(p=>arrange({...p,access:[p.access].flat()[0]||null,media:[]}));
@@ -156,7 +180,7 @@ export function sampleStore(tr){
     translate(){all=make();},
     signedIn:()=>true,
     signOut:async()=>{},
-    isStaff:async()=>staff,
+    role:async()=>staff?{owner:false}:null,
     projects:async()=>(staff?all:all.slice(0,1)).map(copy),
     async project(key){const p=all.find(p=>p.id===key);return p&&(staff||p===all[0])?copy(p):null;},
     async save(kind,row){
