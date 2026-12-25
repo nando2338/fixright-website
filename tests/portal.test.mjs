@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
+import {createHandler as staffHandler} from '../netlify/functions/fixright-portal-staff.mjs';
 import {totals,arrange,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
 const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
 const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k],url='https://x.supabase.co';
@@ -52,15 +53,58 @@ test('an expired session is renewed once and a rejected one asks to sign in',asy
     if(url.includes('refresh_token')){renewals++;return valid?Response.json({access_token:'new',refresh_token:'r2',expires_in:3600,user:{id:client}}):Response.json({},{status:400});}
     assert.equal(o.headers.Authorization,'Bearer new');return Response.json([]);
   }});
-  await Promise.all([store.isStaff(),store.projects()]);
+  await Promise.all([store.role(),store.projects()]);
   assert.equal(renewals,1);
   box.v=JSON.stringify({access:'old',refresh:'r1',until:0});valid=false;
   const other=liveStore('https://x','pk',{storage,fetcher:async()=>Response.json({},{status:400})});
-  await assert.rejects(other.isStaff(),{code:'signin'});
+  await assert.rejects(other.role(),{code:'signin'});
   assert.equal(other.signedIn(),false);assert.equal(box.v,null);
 });
 test('the sample shows a client one project and the team all of them',async()=>{
   const s=sampleStore(a=>a);
   assert.equal((await s.projects()).length,1);assert.equal(await s.project('kitchen'),null);
   s.view(true);assert.equal((await s.projects()).length,2);
+});
+const boss={user_id:'00000000-0000-4000-8000-00000000000a',name:'',email:'owner@example.com',owner:true,entered:true},helper={user_id:'00000000-0000-4000-8000-00000000000b',name:'Eva',email:'eva@example.com',owner:false,entered:false};
+async function invite(body,{team=[boss,helper],users=200,staff=201,token='caller',origin=site}={}){
+  const calls=[],fetcher=async(u,o)=>{
+    const path=u.replace(url,'');calls.push({path,method:o.method,auth:o.headers.Authorization,body:o.body&&JSON.parse(o.body)});
+    if(path==='/rest/v1/rpc/fr_team')return Response.json(team||{},{status:team?200:401});
+    if(path==='/auth/v1/admin/users')return Response.json({id:client},{status:users});
+    if(path==='/rest/v1/fr_staff')return new Response(null,{status:staff});
+    if(path==='/auth/v1/admin/generate_link')return Response.json({hashed_token:'hash'});
+    if(path==='/auth/v1/admin/users/'+client)return Response.json({});
+    throw Error(path);
+  };
+  const r=await staffHandler({readEnv:env,url,key:'pk',fetcher})(new Request(site+'/api/fixright-portal-staff',{method:'POST',headers:{origin,...(token&&{Authorization:'Bearer '+token})},body:JSON.stringify(body)}));
+  return {status:r.status,data:await r.json(),calls};
+}
+test('the owner gets a password link for a new administrator and for one already added',async()=>{
+  const a=await invite({name:' Eva ',email:'EVA@Example.com '});
+  assert.deepEqual([a.status,a.data],[200,{status:'ok',token:'hash'}]);
+  assert.equal(a.calls[0].auth,'Bearer caller');
+  assert.deepEqual(a.calls.find(c=>c.path.endsWith('fr_staff')).body,{user_id:client,name:'Eva',role:'admin'});
+  assert.deepEqual(a.calls.at(-1).body,{type:'recovery',email:'eva@example.com'});
+  const b=await invite({user:helper.user_id});
+  assert.equal(b.status,200);assert.deepEqual(b.calls.map(c=>c.path.split('/').pop()),['fr_team','generate_link']);
+});
+test('nobody else can create administrators, and the owner’s own account gets no link',async()=>{
+  const person={name:'Eva',email:'eva@example.com'};
+  for(const [body,options,status,calls] of [[person,{team:[]},403,1],[person,{team:null},401,1],[person,{token:''},401,0],[person,{origin:'https://other.test'},403,0],[{user:boss.user_id},{},400,1],[{user:client},{},400,1],[{user:'x'},{},400,0],[{name:'',email:'eva@example.com'},{},400,0],[{name:'Eva',email:'eva'},{},400,0],[person,{users:422},409,2]]){
+    const r=await invite(body,options);assert.equal(r.status,status);assert.equal(r.calls.length,calls);
+  }
+  const failed=await invite(person,{staff:500});
+  assert.equal(failed.status,502);assert.deepEqual([failed.calls.at(-1).method,failed.calls.at(-1).path],['DELETE','/auth/v1/admin/users/'+client]);
+});
+test('an invitation is used once even if the first password is rejected',async()=>{
+  const box={},storage={getItem:()=>null,setItem:(k,v)=>{box.v=v;},removeItem:()=>{}},seen=[];let weak=true;
+  const store=liveStore('https://x','pk',{storage,fetcher:async(u,o)=>{
+    seen.push(u.split('/').pop());
+    if(u.endsWith('/verify'))return Response.json({access_token:'new',refresh_token:'r',expires_in:3600});
+    assert.equal(o.headers.Authorization,'Bearer new');return Response.json({},{status:weak?422:200});
+  }});
+  await assert.rejects(store.choosePassword('hash','1234567890'),{code:'weak'});assert.equal(store.signedIn(),false);
+  weak=false;await store.choosePassword('hash','otra clave larga');
+  assert.equal(store.signedIn(),true);assert.deepEqual(seen,['verify','user','user']);
+  await assert.rejects(liveStore('https://x','pk',{storage,fetcher:async()=>Response.json({},{status:403})}).choosePassword('old','x'),{code:'link'});
 });

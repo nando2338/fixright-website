@@ -119,4 +119,32 @@ update public.fr_access set phone='4045559999' where invoice_key='FR1024';
 reset role;
 select pg_temp.rows($$public.fr_members where project_id='11111111-1111-1111-1111-111111111111'$$,0);
 select pg_temp.rows('public.fr_members',1);
+
+-- Administradores: solo el dueño ve la lista y quita a otros; nadie lo quita a él.
+insert into auth.users(id,email) values('00000000-0000-0000-0000-0000000000b1','b1@example.com');
+update public.fr_staff set owner=true where role='admin';
+set role service_role;
+insert into public.fr_staff(user_id,name,role) values('00000000-0000-0000-0000-0000000000b1','Eva','admin');
+set role authenticated;
+create function pg_temp.removes(u uuid,want boolean) returns void language plpgsql as $$
+begin if public.fr_team_remove(u)<>want then raise exception 'Quitar % no dio %',u,want; end if; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
+select pg_temp.rows('public.fr_projects',2);
+select pg_temp.rows('public.fr_team()',0);
+select pg_temp.removes('00000000-0000-0000-0000-00000000000a',false);
+select pg_temp.denied($$update public.fr_staff set owner=true$$);
+select pg_temp.denied($$insert into public.fr_staff(user_id,role) values('00000000-0000-0000-0000-0000000000c1','admin')$$);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+select pg_temp.rows('public.fr_team()',0);
+select pg_temp.removes('00000000-0000-0000-0000-0000000000b1',false);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.rows('public.fr_team()',2);
+select pg_temp.removes('00000000-0000-0000-0000-00000000000a',false);
+select pg_temp.removes('00000000-0000-0000-0000-0000000000c2',false);
+select pg_temp.removes('00000000-0000-0000-0000-0000000000b1',true);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
+select pg_temp.rows('public.fr_projects',0);
+set role anon;
+select pg_temp.denied('select * from public.fr_team()');
+reset role;
 \echo AISLAMIENTO OK
