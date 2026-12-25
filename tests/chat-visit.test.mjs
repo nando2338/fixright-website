@@ -81,3 +81,19 @@ test('a message repeated by the AI is shown once',async()=>{
 test('basement and wallpaper requests keep their service instead of Other',async()=>{
   for(const service of ['Basement','Wallpaper']){const x=make();await x.actions.submit_request(args({service}));assert.equal(x.sent[0][1].service,service);}
 });
+test('a client who cannot get in leaves a message for the team; nothing is looked up or unlocked',async()=>{
+  const a={name:'Cliente de Prueba',problem:'Dice demasiados intentos.',customer_confirmed:true},x=make();
+  const r=await x.actions.report_access_problem(a);
+  assert.deepEqual(r,{status:'received',access:true});assert.match(outcomeMessage(r,'es'),/recado sobre tu acceso/);assert.match(outcomeMessage(r,'en'),/about your access/);
+  const f=x.sent[0][1];assert.equal(f.request_type,'Portal access help');assert.equal(f.phone,'555-010-1234');assert.match(f.work,/MI OBRA.*no está comprobado/);
+  assert.equal((await x.actions.report_access_problem({...a,customer_confirmed:false})).status,'incomplete');
+  assert.deepEqual((await make({contact:{phone:'',email:''}}).actions.report_access_problem(a)).missing,['phone']);
+  assert.equal(x.sent.length,1);
+  assert.match(outcomeMessage(await make({deliver:async()=>'failed'}).actions.report_access_problem(a),'es'),/Llámanos/);
+  const y=make();
+  assert.match(await converse({actions:y.actions,language:'es',input:[],create:async()=>({output:[{type:'function_call',name:'report_access_problem',call_id:'1',arguments:JSON.stringify(a)}]})}),/recado/);
+});
+test('a possible invoice number never reaches the AI; amounts, ZIP codes and phones still work',()=>{
+  assert.equal(redact('Mi factura es 123456.'),'Mi factura es [6-digit number hidden].');
+  assert.equal(redact('$150000, 30303, 555-010-1234'),'$150000, 30303, [phone provided]');
+});

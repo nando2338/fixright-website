@@ -5,7 +5,8 @@ const EMAIL=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PHONE=/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g;
 export const SERVICES=['Kitchen','Bathroom','Basement','Flooring','Painting and drywall','Wallpaper','Trim and doors','Other'];
 // Phone and email never reach the AI provider: it only learns that they were given.
-export const redact=s=>s.replace(EMAIL,'[email provided]').replace(PHONE,'[phone provided]');
+// A six-digit number may be the invoice number that opens a client's project, so it is hidden too.
+export const redact=s=>s.replace(EMAIL,'[email provided]').replace(PHONE,'[phone provided]').replace(/(?<![\d$.,-]|\$ )\d{6}(?![\d,-])/g,'[6-digit number hidden]');
 export function contactFrom(texts){
   const all=texts.join('\n');
   return {phone:all.match(PHONE)?.at(-1)?.trim()||'',email:all.match(EMAIL)?.at(-1)||''};
@@ -20,7 +21,11 @@ export const tools=[
       service:{type:'string',enum:SERVICES},work:{type:'string',description:'Short description of the work'},
       date:{type:['string','null'],description:'YYYY-MM-DD; null only for an estimate when the customer refuses to choose a date'},
       time:{type:['string','null'],description:'24-hour HH:MM on the hour or half hour; null only when date is null'},
-      customer_confirmed:{type:'boolean',description:'True only if the customer agreed to the repeated details and to FixRight using them to respond'}}}}
+      customer_confirmed:{type:'boolean',description:'True only if the customer agreed to the repeated details and to FixRight using them to respond'}}}},
+  {type:'function',name:'report_access_problem',strict:true,description:'Leave the team a message about an existing client who cannot get into "Mi obra" / "My project". It does not check, change or unlock anything. The phone and email are attached automatically.',
+    parameters:{type:'object',additionalProperties:false,required:['name','problem','customer_confirmed'],properties:{
+      name:{type:'string'},problem:{type:'string',description:'What happens when they try to sign in, in one sentence, without invoice numbers or phone digits'},
+      customer_confirmed:{type:'boolean',description:'True only if the customer agreed that FixRight contacts them about this'}}}}
 ];
 export function upcomingDays(now=Date.now()){
   const f=new Intl.DateTimeFormat('en-US',{timeZone:ZONE,weekday:'long',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -60,6 +65,19 @@ export function visitActions({conversation,contact,language,store=null,calendar=
         visit_date:when.date||'',visit_window:when.time||'',alternate_date:'',language,timezone:ZONE,contact_consent:'Yes'});
       if(booked)return {status:'confirmed',...when,...(estimate&&{kind:'estimate'})};
       return {status:sent==='sent'?'received':sent==='preview'?'preview':'failed',visit,...when};
+    },
+    // Anyone can write in the chat, so this only leaves a message: it never looks up a client.
+    async report_access_problem(a){
+      const name=text(a.name,100),problem=text(a.problem,500);
+      const missing=[!name&&'name',!contact.phone&&'phone',!problem&&'problem'].filter(Boolean);
+      if(missing.length)return {status:'incomplete',missing};
+      if(a.customer_confirmed!==true)return {status:'incomplete',missing:['customer confirmation']};
+      if(!uuid(conversation))return {status:'failed'};
+      const sent=await deliver(stableId(conversation,'access',contact.phone),{'form-name':'fixright-estimates','bot-field':'',request_type:'Portal access help',
+        name,phone:contact.phone,email:contact.email,contact_method:'Phone',street:'',unit:'',city:'',state:'',zip:'',service:'Other',
+        work:'AYUDA PARA ENTRAR A "MI OBRA". Origen: '+origin+'. '+problem+' Antes de dar o cambiar datos, llama al teléfono guardado en el perfil del cliente: el del chat no está comprobado.',
+        visit_date:'',visit_window:'',alternate_date:'',language,timezone:ZONE,contact_consent:'Yes'});
+      return {status:sent==='sent'?'received':sent==='preview'?'preview':'failed',access:true};
     }
   };
 }
@@ -69,6 +87,7 @@ export function outcomeMessage(r,language){
   const when=r.date?new Intl.DateTimeFormat(es?'es-US':'en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(r.date+'T'+r.time+':00Z')):'';
   if(r.status==='confirmed'&&r.kind==='estimate')return tr(`Your estimate appointment is booked: ${when} (Atlanta time). To change it, call (786) 956-7489.`,`Tu cita para el estimado quedó agendada: ${when} (hora de Atlanta). Para cambiarla, llama al (786) 956-7489.`);
   if(r.status==='confirmed')return tr(`Your visit is booked: ${when} (Atlanta time). To change it, call (786) 956-7489.`,`Tu visita quedó agendada: ${when} (hora de Atlanta). Para cambiarla, llama al (786) 956-7489.`);
+  if(r.status==='received'&&r.access)return tr('I left the team a message about your access. They will contact you. If it is urgent, call (786) 956-7489.','Le dejé al equipo un recado sobre tu acceso. Te contactarán. Si es urgente, llama al (786) 956-7489.');
   if(r.status==='received')return r.visit?tr(`I sent your visit request for ${when} (Atlanta time) to our team. They will contact you to confirm the time.`,`Envié al equipo tu solicitud de visita para el ${when} (hora de Atlanta). Te contactarán para confirmar el horario.`):tr('I sent your estimate request to our team. They will contact you.','Envié tu solicitud de estimado al equipo. Te contactarán.');
   if(r.status==='preview')return tr('Test site: everything is complete, but nothing was sent.','Sitio de prueba: los datos están completos, pero no se envió nada.');
   if(r.status==='failed')return tr('I could not save your request. Please call us at (786) 956-7489.','No pude guardar tu solicitud. Llámanos al (786) 956-7489, por favor.');
@@ -119,7 +138,7 @@ export async function converse({create,actions,input,language,deadline=Date.now(
     for(const call of calls){
       let r;
       try{r=Object.hasOwn(actions,call.name)?await actions[call.name](JSON.parse(call.arguments)):{status:'invalid'};}catch{r={status:'failed'};}
-      const final=call.name==='submit_request'&&outcomeMessage(r,language);
+      const final=['submit_request','report_access_problem'].includes(call.name)&&outcomeMessage(r,language);
       if(final)return final;
       items.push({type:'function_call_output',call_id:call.call_id,output:JSON.stringify(r)});
     }
