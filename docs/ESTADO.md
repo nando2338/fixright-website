@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 24 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 25 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -10,7 +10,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Página, https://fixrightga.com | Publicada. Todas las secciones abren. |
 | Formulario de visitas y estimados | Publicado. Visitas y estimados piden fecha. Si el cliente elige una hora exacta, la cita entra en Google Calendar y el equipo recibe el aviso. Con "Cualquier horario disponible" solo llega la solicitud y el equipo pone la hora. |
 | Sugerencias de dirección | Salen en el formulario de visitas y estimados, y en el chat de Luna y Toby cuando pregunta la dirección. Solo buscan en el área metropolitana de Atlanta. La clave está en Netlify (`FIXRIGHT_GEOAPIFY_KEY`). Sin ella, o si el servicio falla, la dirección se escribe a mano como siempre. |
-| Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. Confirma sin consultar: cocinas, baños, sótanos, pisos y cerámica, pintura y drywall, papel tapiz, molduras, puertas y clósets. |
+| Chat con Luna y Toby | Funciona con IA. Pregunta los datos, ofrece solo horarios libres y agenda visitas y estimados en Google Calendar sin usar el formulario. Confirma sin consultar: cocinas, baños, sótanos, pisos y cerámica, pintura y drywall, papel tapiz, molduras, puertas y clósets. También ayuda a los clientes que no pueden entrar a "Mi obra" y, si no se resuelve, deja un recado al equipo. |
 | Trabaja con nosotros | El formulario de "Nosotros" (`about.html#trabaja`) envía la solicitud a Netlify como `fixright-work-applications`, con hasta cinco fotos. Cada solicitud llega al correo del negocio. |
 | Avisos por llamadas de Luna | Encendidos. El código viene en modo de prueba, donde los clientes reales no generan aviso. Falta comprobar el modo configurado en Netlify y que el aviso llegue. |
 | Citas desde la página | **Encendidas** desde el 22 de diciembre, con aprobación del dueño. Para apagarlas, ver [shared-booking.md](shared-booking.md). |
@@ -41,9 +41,25 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    chat funciona con respuestas locales. Ya usa IA.
 8. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
+9. **Ayuda con el acceso a "Mi obra":** probar las respuestas del chat en la página real (la vista
+   previa no tiene la clave de la IA) y comprobar que el recado llegue al correo. Por teléfono,
+   falta publicar el borrador V4 de Retell y ponerlo en el número.
+
 ## Historial
 
 Lo más reciente va arriba.
+
+### 25 de diciembre de 2026
+
+- El dueño pidió que Luna ayude a los clientes que no pueden entrar a "Mi obra". En el chat, Luna y
+  Toby explican con qué se entra, qué significa cada aviso y cuánto dura el bloqueo. Si no se
+  resuelve, dejan un recado (nombre, teléfono y qué pasa) que usa el mismo envío que los estimados,
+  con el tipo "Portal access help". No consultan, confirman ni desbloquean nada, aunque alguien diga
+  ser el dueño. Un número de seis cifras escrito en el chat ya no llega a la IA, porque puede ser la factura.
+  - Probado: pruebas automáticas. Sin probar: las respuestas de la IA y la llegada del correo.
+- En Retell, el borrador V4 de Luna tiene la misma ayuda en su guion, y el resumen de la llamada
+  incluye esos recados. Sin probar: la prueba por chat en Retell se
+  cortó antes de ver las respuestas. V4 sigue sin publicar y el número usa V3.
 
 ### 24 de diciembre de 2026
 

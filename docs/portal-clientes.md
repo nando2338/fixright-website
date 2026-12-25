@@ -32,6 +32,10 @@ sigue en `portal.html?ejemplo`.
 - **Bloqueo por intentos:** lo cuenta la base de datos (`fr_login`), no la página. Cinco
   fallos seguidos cierran la factura una hora; diez, hasta que el equipo toque
   "Desbloquear". Una misma conexión puede fallar 20 veces al día.
+- **Ayuda de Luna y Toby:** orientan a quien no puede entrar y dejan un recado al equipo. No ven las
+  cuentas ni desbloquean. Antes de dar o cambiar datos, el equipo debe llamar al teléfono guardado en
+  el perfil, no al que dejaron en el recado. Si cambian los avisos, el bloqueo o la forma de entrar,
+  hay que cambiar también el guion en `fixright-chat.mjs` y en Retell.
 - **Riesgo aceptado:** cuatro números son una clave corta. Quien conozca la factura y el
   teléfono de un cliente puede ver su obra. No guardar allí códigos de acceso a la casa.
 - Al cambiar o quitar los datos de entrada se cierran las sesiones abiertas de ese cliente.
