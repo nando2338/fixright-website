@@ -9,11 +9,17 @@ sigue en `portal.html?ejemplo`.
 - **Administrador:** entra con correo y contraseña en `portal.html#equipo`. Crea el perfil
   de cada cliente (nombre, teléfono, factura y obra) y carga avances, fotos, videos,
   estimados y pagos. El teléfono completo solo lo ve el administrador.
-- **Dueño:** el primer administrador (`fr_staff.owner`). Solo él ve "Administradores", donde da
-  y quita acceso a otros. El enlace que se crea sirve una vez y vence en una hora; no se envía
+- **Dueño:** el primer administrador (`fr_staff.owner`). Siempre abre todo. Solo él ve "Personas con
+  acceso", donde da, cambia y quita el acceso de otros. El enlace que se crea sirve una vez y vence en una hora; no se envía
   ningún correo. El mismo botón sirve si un administrador olvida su contraseña. Si la olvida
   el dueño, se cambia en Supabase, en Authentication > Users.
-- **Inventario:** `portal.html#inventario`, solo para administradores. Usa la tabla `fr_inventory`,
+- **Permisos por persona:** el dueño marca qué puede abrir cada una (`fr_staff.parts`): `clientes`
+  (obras, datos del cliente y su entrada), `avances` (avances, fotos y videos), `pagos` (estimados,
+  sus PDF, pagos y balance), `sugerencias` e `inventario`. Los hace cumplir la base de datos
+  (`fr_private.may`, en `permisos.sql`), no solo la página, y un cambio vale al instante. Quien tiene
+  cualquiera de las cuatro primeras ve el nombre, la dirección y las fechas de todas las obras. La
+  lista de partes está en `permisos.sql`, `portal-data.js` y `portal-staff.mjs`; una prueba compara las tres.
+- **Inventario:** `portal.html#inventario`, para el dueño y quien tenga esa parte. Usa la tabla `fr_inventory`,
   que se crea con `fixright-home-renovations/supabase/inventario.sql`. Los botones −1 y +1 suman
   en la base de datos (`fr_inventory_move`), para que dos personas a la vez no se borren la cuenta.
   `#inventario/almacen` muestra el almacén como una hoja de cálculo: letras para las columnas,
@@ -46,7 +52,8 @@ Renovations LLC":
 - La cuenta del dueño quedó como administradora. En una instalación nueva, crear su usuario en
   Authentication > Users y ejecutar:
   `insert into public.fr_staff(user_id,role) select id,'admin' from auth.users where email='CORREO';`
-- Después se ejecuta `fixright-home-renovations/supabase/administradores.sql`, que lo deja como dueño.
+- Después se ejecuta `fixright-home-renovations/supabase/administradores.sql`, que lo deja como dueño,
+  luego `inventario.sql` y luego `permisos.sql`.
 
 Probado el mismo día con clientes inventados: cada uno vio solo su obra y sus fotos. El
 detalle está en [ESTADO.md](ESTADO.md). El portal no borra obras completas: se borran en Supabase.

@@ -58,6 +58,9 @@
 .p-form small{display:block;font-weight:400;color:#4a6072;margin-top:4px}
 .p-form input,.p-form select{font:inherit;font-size:16px;min-height:44px;margin-top:4px}
 .p-form textarea{font-size:16px;margin-top:4px}
+.p-checks{border:0;margin:0 0 14px;padding:0;min-width:0}.p-checks legend{font-weight:650;padding:0;margin-bottom:4px}
+.p-form .p-checks label{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:9px 0;margin:0;border-top:1px solid #d7dce2;cursor:pointer}
+.p-form .p-checks input{flex:none;width:22px;height:22px;min-height:0;margin:1px 0 0;padding:0;accent-color:#102b40}.p-checks small{margin:0}
 .p-form select{display:block;width:100%;padding:.6rem;border:1px solid #728494;border-radius:.35rem;background:#fff;color:inherit}
 .p-form .p-note{margin-top:10px}
 .p-opener{margin:0 0 18px}.p-tools{margin-top:12px;align-items:flex-start}.p-tools .p-opener{margin:0}.p-tools .p-opener:has(form){flex:1 0 100%}

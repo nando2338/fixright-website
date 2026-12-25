@@ -1,11 +1,14 @@
-// Gives another administrator access. Only the owner can: the database answers who is asking.
+// The database keeps the same list (permisos.sql).
+const PARTS=['clientes','avances','pagos','sugerencias','inventario'];
+// Gives another person access to the parts the owner chose. Only the owner can: the database answers who is asking.
 export function cleanStaff(x){
   if(x?.user!==undefined)return /^[0-9a-f-]{36}$/i.test(x.user)?{user:x.user}:null;
   const name=String(x?.name??'').trim(),email=String(x?.email??'').trim().toLowerCase();
-  return name&&name.length<=120&&email.length<=200&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?{name,email}:null;
+  const parts=Array.isArray(x?.parts)&&x.parts.every(p=>PARTS.includes(p))?PARTS.filter(p=>x.parts.includes(p)):[];
+  return parts.length&&name&&name.length<=120&&email.length<=200&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?{name,email,parts}:null;
 }
 // Returns a one-time token with which that person chooses their own password. Nothing is emailed.
-export async function staffLink({user,name,email,token,url,key,secret,fetcher=fetch}){
+export async function staffLink({user,name,email,parts,token,url,key,secret,fetcher=fetch}){
   const call=(path,body,apikey,bearer,method='POST',headers)=>fetcher(url+path,{method,headers:{apikey,Authorization:'Bearer '+bearer,'Content-Type':'application/json',...headers},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(6000)});
   const admin=(path,body,method,headers)=>call(path,body,secret,secret,method,headers);
   const team=await call('/rest/v1/rpc/fr_team',{},key,token);
@@ -25,7 +28,7 @@ export async function staffLink({user,name,email,token,url,key,secret,fetcher=fe
   }
   try{
     if(made){
-      const saved=await admin('/rest/v1/fr_staff',{user_id:made,name,role:'admin'},'POST',{Prefer:'return=minimal'});
+      const saved=await admin('/rest/v1/fr_staff',{user_id:made,name,role:'admin',parts},'POST',{Prefer:'return=minimal'});
       if(!saved.ok)throw Error('Supabase staff '+saved.status);
     }
     const r=await admin('/auth/v1/admin/generate_link',{type:'recovery',email});

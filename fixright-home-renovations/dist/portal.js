@@ -1,13 +1,14 @@
 // "Mi obra": what each client sees, and the same screens with editing tools for FixRight's team.
 import {projectURL,publishableKey} from './portal-config.js';
-import {liveStore,sampleStore,totals,isLow,letter,cleanSpot,spotFits,PortalError} from './portal-data.js';
+import {liveStore,sampleStore,totals,isLow,PARTS,letter,cleanSpot,spotFits,PortalError} from './portal-data.js';
 
 // lang, language, txt and smallPhoto come from the page's shared scripts.
 const root=document.getElementById('mi-obra');
 const live=!!(projectURL&&publishableKey);
 const demo=!live||new URLSearchParams(location.search).has('ejemplo');
 const store=demo?sampleStore(txt):liveStore(projectURL,publishableKey);
-let staff=false,owner=false,current=null,loadedAt=0,turn=0;
+// staff: someone from FixRight. can(part): what the owner lets that person open.
+let staff=false,owner=false,parts=[],current=null,loadedAt=0,turn=0;
 
 function h(tag,props,...children){
   const n=document.createElement(tag);
@@ -27,6 +28,10 @@ const PROJECT={planning:()=>txt('Planning','En preparación'),active:()=>txt('In
 const ESTIMATE={pending:()=>txt('Awaiting approval','Por aprobar'),approved:()=>txt('Approved','Aprobado'),declined:()=>txt('Declined','No aprobado')};
 const SUGGESTION={new:()=>txt('Sent','Enviada'),reviewing:()=>txt('Under review','En revisión'),accepted:()=>txt('Accepted','Aceptada'),declined:()=>txt('Not possible','No es posible')};
 const METHOD={cash:()=>txt('Cash','Efectivo'),check:()=>txt('Check','Cheque'),zelle:()=>'Zelle',card:()=>txt('Card','Tarjeta'),transfer:()=>txt('Bank transfer','Transferencia'),other:()=>txt('Other','Otro')};
+const can=(...any)=>owner||any.some(x=>parts.includes(x));
+const onProjects=()=>can('clientes','avances','pagos','sugerencias');
+const PART={clientes:()=>txt('Clients and project details','Clientes y datos de la obra'),avances:()=>txt('Progress, photos and videos','Avances, fotos y videos'),pagos:()=>txt('Estimates, payments and balance','Estimados, pagos y balance'),sugerencias:()=>txt('Client suggestions','Sugerencias de los clientes'),inventario:()=>txt('Tools and materials','Herramientas y materiales')};
+const PART_HINT={clientes:()=>txt('Creates projects and sees phones and invoice numbers.','Crea obras y ve teléfonos y números de factura.'),avances:()=>txt('Publishes what the client sees of the work.','Publica lo que el cliente ve de su obra.'),pagos:()=>txt('Sees and changes every amount.','Ve y cambia todos los montos.'),sugerencias:()=>txt('Reads them and answers.','Las lee y las contesta.'),inventario:()=>txt('Sees and changes the inventory.','Ve y cambia el inventario.')};
 const choices=x=>Object.entries(x).map(([value,label])=>[value,label()]);
 const ERRORS={
   network:()=>txt('No connection. Check your internet and try again.','Sin conexión. Revisa tu internet e intenta de nuevo.'),
@@ -37,6 +42,7 @@ const ERRORS={
   email:()=>txt('That email already has an account.','Ese correo ya tiene una cuenta.'),
   link:()=>txt('This link was already used or has expired. Ask FixRight’s owner for a new one.','Este enlace ya se usó o venció. Pídele uno nuevo al dueño de FixRight.'),
   weak:()=>txt('Choose a different password: longer and not one you already used.','Elige otra contraseña: más larga y que no hayas usado antes.'),
+  parts:()=>txt('Check at least one part.','Marca al menos una parte.'),
   match:()=>txt('The two passwords are not the same.','Las dos contraseñas no son iguales.'),
   large:()=>txt('That file is larger than 50 MB. Shorten the video or record it in lower quality.','Ese archivo pesa más de 50 MB. Recorta el video o grábalo en menor calidad.'),
   type:()=>txt('That file type cannot be used. Choose JPG photos, MP4 or MOV videos, or a PDF.','Ese tipo de archivo no se puede usar. Elige fotos JPG, videos MP4 o MOV, o un PDF.'),
@@ -69,10 +75,11 @@ function form(fields,save,submit,cancel){
     e.preventDefault();
     run(go,note,()=>{
       const values={};
-      for(const {name,type} of fields){const el=f.elements[name];values[name]=type==='file'?[...el.files]:type==='password'?el.value:el.value.trim();}
+      for(const {name,type} of fields){const el=f.elements[name];values[name]=type==='checks'?[...f.querySelectorAll('[name='+name+']:checked')].map(x=>x.value):type==='file'?[...el.files]:type==='password'?el.value:el.value.trim();}
       return save(values,text=>{note.className='p-note';note.textContent=text;});
     });
   }},fields.map(({name,label,type='text',value='',options,hint,...rest})=>{
+    if(type==='checks')return h('fieldset',{className:'p-checks'},h('legend',{},label),options.map(([v,text,about])=>h('label',{},h('input',{type:'checkbox',name,value:v,checked:value.includes(v)}),h('span',{},text,h('small',{},about)))));
     let input;
     if(options)input=h('select',{name,...rest},options.map(([v,text])=>h('option',{value:v,selected:v===value},text)));
     else if(type==='textarea')input=h('textarea',{name,value,...rest});
@@ -110,9 +117,9 @@ function login(){
 }
 function topBar(){
   if(demo){
-    const as=(on,label)=>h('button',{type:'button',className:'p-switch','aria-pressed':String(staff===on),onclick:()=>{store.view(on);go('');}},label);
+    const as=(on,label)=>h('button',{type:'button',className:'p-switch','aria-pressed':String(staff===on&&!store.as),onclick:()=>{store.view(on);go('');}},label);
     return h('div',{className:'p-demo'},h('p',{},h('strong',{},txt('Sample project. ','Obra de ejemplo. ')),txt('The names and amounts are invented and nothing is saved.','Los nombres y montos son inventados y nada se guarda.')),
-      h('div',{className:'p-row'},as(false,txt('Client view','Vista del cliente')),as(true,txt('FixRight view','Vista de FixRight'))));
+      h('div',{className:'p-row'},as(false,txt('Client view','Vista del cliente')),as(true,txt('FixRight view','Vista de FixRight')),store.as&&h('strong',{},txt('You are seeing the screen of: ','Estás viendo la pantalla de: ')+store.as.name)));
   }
   return h('div',{className:'p-bar'},h('span',{},staff?txt('FixRight team','Equipo FixRight'):''),button(txt('Sign out','Salir'),async()=>{await store.signOut();history.replaceState(null,'',location.pathname);login();}));
 }
@@ -136,8 +143,8 @@ const datesOrNull=v=>({...v,start_date:v.start_date||null,target_date:v.target_d
 
 function list(projects){
   show(topBar(),h('h1',{},staff?txt('Clients and projects','Clientes y obras'):txt('My projects','Mis obras')),
-    staff&&h('div',{className:'p-row p-menu'},h('a',{className:'p-btn p-plain',href:'#inventario'},txt('Tools and materials','Herramientas y materiales')),owner&&h('a',{className:'p-btn p-plain',href:'#administradores'},txt('Administrators','Administradores'))),
-    staff&&opener(txt('New client','Nuevo cliente'),close=>{
+    staff&&can('inventario')&&h('div',{className:'p-row p-menu'},h('a',{className:'p-btn p-plain',href:'#inventario'},txt('Tools and materials','Herramientas y materiales')),owner&&h('a',{className:'p-btn p-plain',href:'#administradores'},txt('People with access','Personas con acceso'))),
+    staff&&can('clientes')&&opener(txt('New client','Nuevo cliente'),close=>{
       let made; // Kept so that correcting a repeated invoice does not create the project twice.
       return form([...clientFields(),...projectFields()],async({name,phone,invoice,...v})=>{
         made=await store.save('projects',{...(made&&{id:made.id}),...datesOrNull(v)});
@@ -149,9 +156,9 @@ function list(projects){
       const t=totals(p);
       return h('li',{},h('a',{className:'p-project',href:'#obra/'+p.id},
         h('span',{className:'p-row'},h('strong',{},p.title),chip(PROJECT[p.status](),p.status),staff&&p.unread>0&&chip(p.unread+' '+txt(p.unread===1?'new suggestion':'new suggestions',p.unread===1?'sugerencia nueva':'sugerencias nuevas'),'new')),
-        (p.access||p.address)&&h('span',{className:'p-dim'},[staff&&p.access&&p.access.name+' · '+txt('Invoice ','Factura ')+p.access.invoice,p.address].filter(Boolean).join(' · ')),progress(p.progress),
+        (p.access||p.address)&&h('span',{className:'p-dim'},[staff&&p.access&&p.access.name+' · '+txt('Invoice ','Factura ')+p.access.invoice,p.address].filter(Boolean).join(' · ')),(!staff||can('avances'))&&progress(p.progress),
         t.agreed>0&&h('span',{className:'p-dim'},txt('Balance: ','Balance: ')+money(t.balance))));
-    })):empty(txt('Create your first client to begin.','Crea tu primer cliente para empezar.')));
+    })):empty(can('clientes')?txt('Create your first client to begin.','Crea tu primer cliente para empezar.'):txt('There are no projects yet.','Todavía no hay obras.')));
 }
 
 const reload=()=>route();
@@ -167,24 +174,30 @@ function welcome(link){
       await store.choosePassword(link,v.password);history.replaceState(null,'',location.pathname);await route();
     },txt('Save and sign in','Guardar y entrar')));
 }
+const partsField=(value=[])=>({name:'parts',type:'checks',label:txt('What this person can open','Qué puede abrir esta persona'),value,options:PARTS.map(x=>[x,PART[x](),PART_HINT[x]()])});
+const someParts=v=>{if(!v.parts.length)throw new PortalError('parts');return v.parts;};
 function team(members,made){
   const send=(token,name)=>team(members,{name,url:location.origin+location.pathname+'#invitacion/'+token});
   const message=made&&txt('Hi! Create your password for the FixRight portal here: ','¡Hola! Crea tu contraseña para el portal de FixRight aquí: ')+made.url;
-  show(topBar(),h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('Administrators','Administradores')),
-    h('p',{className:'p-lead'},txt('They see and change every client, payment and photo. Only you can add or remove them.','Ven y cambian todos los clientes, pagos y fotos. Solo tú puedes agregarlos o quitarlos.')),
+  show(topBar(),h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('People with access','Personas con acceso')),
+    h('p',{className:'p-lead'},txt('You choose what each person can open. Only you can give, change or remove access.','Tú eliges qué puede abrir cada persona. Solo tú puedes dar, cambiar o quitar el acceso.')),
     made&&h('div',{className:'p-item p-reply',role:'status'},h('strong',{},txt('Link for ','Enlace para ')+made.name),
       h('p',{className:'p-text'},txt('Send it only to that person. With it they choose their password. It works once and expires in one hour.','Envíalo solo a esa persona. Con él elige su contraseña. Sirve una vez y vence en una hora.')),
       h('input',{type:'text',readOnly:true,value:made.url,'aria-label':txt('Link','Enlace'),onfocus:e=>e.target.select()}),
       h('div',{className:'p-row p-tools'},button(txt('Copy link','Copiar enlace'),async()=>{await navigator.clipboard.writeText(made.url);root.querySelector('.p-reply .p-note').textContent=txt('Copied','Copiado');},'main'),
         h('a',{className:'p-btn p-plain',href:'sms:?&body='+encodeURIComponent(message)},txt('Send by text','Enviar por mensaje')))),
-    opener(txt('Add administrator','Agregar administrador'),close=>form([
+    opener(txt('Add person','Agregar persona'),close=>form([
       {name:'name',label:txt('Name','Nombre'),required:true,maxLength:120,autocomplete:'off'},
-      {name:'email',label:txt('Email','Correo'),type:'email',required:true,maxLength:200,autocomplete:'off',hint:txt('They sign in with it.','Con él va a entrar.')}
-    ],async v=>{const token=await store.staffLink(v);members=await store.team();send(token,v.name);},txt('Create access','Crear acceso'),close)),
+      {name:'email',label:txt('Email','Correo'),type:'email',required:true,maxLength:200,autocomplete:'off',hint:txt('They sign in with it.','Con él va a entrar.')},
+      partsField()
+    ],async v=>{someParts(v);const token=await store.staffLink(v);members=await store.team();send(token,v.name);},txt('Create access','Crear acceso'),close)),
     h('ul',{className:'p-list'},members.map(m=>h('li',{className:'p-item'},
       h('div',{className:'p-row'},h('strong',{},m.name||m.email),m.owner?chip(txt('Owner','Dueño'),'active'):!m.entered&&chip(txt('Has not signed in yet','Todavía no ha entrado'),'pending')),
       m.name&&h('span',{className:'p-dim'},m.email),
+      h('p',{className:'p-text'},m.owner?txt('Can open everything.','Puede abrir todo.'):m.parts.length===PARTS.length?txt('Can open everything, except this page.','Puede abrir todo, menos esta página.'):m.parts.length?txt('Can open: ','Puede abrir: ')+PARTS.filter(x=>m.parts.includes(x)).map(x=>PART[x]()).join(' · '):txt('Cannot open anything yet.','Todavía no puede abrir nada.')),
       !m.owner&&h('div',{className:'p-row p-tools'},
+        opener(txt('Change what they can open','Cambiar lo que puede abrir'),close=>form([partsField(m.parts)],async v=>{await store.setParts(m.user_id,someParts(v));team(await store.team());},txt('Save','Guardar'),close),'plain'),
+        demo&&h('button',{type:'button',className:'p-btn p-plain',onclick:()=>{store.view(true,m);go('');}},txt('See their screen','Ver su pantalla')),
         button(txt('New password link','Enlace para nueva contraseña'),async()=>send(await store.staffLink({user:m.user_id}),m.name)),
         button(txt('Remove access','Quitar acceso'),async()=>{if(!confirm(txt('Remove access for ','¿Quitarle el acceso a ')+m.name+'?'))return;await store.removeStaff(m.user_id);team(await store.team());}))))));
 }
@@ -287,8 +300,8 @@ function inventory(items,size,view){
   },txt('Save size','Guardar tamaño'),close),'plain');
   if(board){const asked=location.hash.split('/')[2]||'';if(spotFits(asked,size))spot=asked;}
   refresh();
-  show(topBar(),h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('Inventory','Inventario')),
-    h('p',{className:'p-lead'},txt('Only FixRight’s administrators see this.','Solo lo ven los administradores de FixRight.')),tabs,
+  show(topBar(),onProjects()&&h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('Inventory','Inventario')),
+    h('p',{className:'p-lead'},txt('Clients never see this.','Los clientes nunca ven esto.')),tabs,
     board?[grid,inside,resize()]:[add(view),
       h('div',{className:'p-row p-find'},h('input',{type:'search',placeholder:txt('Search by name or place','Buscar por nombre o lugar'),'aria-label':txt('Search the inventory','Buscar en el inventario'),oninput:e=>{search=e.target.value.trim();refresh();}}),low),list],
     suggestions);
@@ -320,8 +333,9 @@ function picture(m){
     const box=document.querySelector('dialog');box.querySelector('img').src=m.url;box.querySelector('img').alt=label;box.querySelector('p').textContent=m.caption;box.showModal();
   }},h('img',{src:m.url,alt:label,loading:'lazy'}));
 }
+// part: what someone from FixRight needs to open that section. Clients see all but the ones marked staff.
 const TABS={
-  avances:{label:()=>txt('Progress','Avances'),draw(p){
+  avances:{part:'avances',label:()=>txt('Progress','Avances'),draw(p){
     const fields=(u={})=>[
       {name:'happened_on',label:txt('Date','Fecha'),type:'date',value:u.happened_on||today(),required:true},
       {name:'progress',label:txt('Overall progress (%)','Avance total de la obra (%)'),type:'number',min:0,max:100,step:1,inputMode:'numeric',value:String(u.progress??p.progress),required:true},
@@ -341,12 +355,12 @@ const TABS={
           tools(editor(close=>form(fields(u),async v=>{await store.save('updates',{id:u.id,...v,progress:+v.progress});await reload();},txt('Save','Guardar'),close)),erase('updates',u,txt('Delete this progress entry? Its photos stay in the gallery.','¿Borrar este avance? Sus fotos se quedan en la galería.'))));
       })):empty(txt('There is no progress to show yet. Each update will appear here.','Aún no hay avances. Aquí aparecerá cada novedad de la obra.'))];
   }},
-  fotos:{label:()=>txt('Photos and videos','Fotos y videos'),draw:p=>[
+  fotos:{part:'avances',label:()=>txt('Photos and videos','Fotos y videos'),draw:p=>[
     staff&&opener(txt('Upload photos or videos','Subir fotos o videos'),close=>form([fileField('image/*,video/mp4,video/quicktime,video/webm',{label:txt('Files','Archivos'),multiple:true,required:true,hint:txt('Up to 50 MB per video.','Hasta 50 MB por video.')}),{name:'caption',label:txt('Description (optional)','Descripción (opcional)'),maxLength:200}],
       async(v,tell)=>{const failed=await sendFiles(p,v.files,null,tell,v.caption);await reload();if(failed)root.querySelector('.p-body')?.prepend(h('p',{className:'p-note p-bad',role:'alert'},txt('Some files were not uploaded. ','Algunos archivos no se subieron. ')+explain(failed)));},txt('Upload','Subir'),close)),
     p.media.length?h('div',{className:'p-gallery p-large'},p.media.map(m=>h('figure',{},picture(m),h('figcaption',{},[m.caption,day(p.updates.find(u=>u.id===m.update_id)?.happened_on||m.created_at)].filter(Boolean).join(' · ')),
       tools(erase('media',m,txt('Delete this file? This cannot be undone.','¿Borrar este archivo? No se puede deshacer.')))))):empty(txt('Photos and videos of your project will appear here.','Aquí aparecerán las fotos y los videos de la obra.'))]},
-  estimados:{label:()=>txt('Estimates','Estimados'),draw(p){
+  estimados:{part:'pagos',label:()=>txt('Estimates','Estimados'),draw(p){
     const fields=(e={})=>[
       {name:'title',label:txt('Work','Trabajo'),value:e.title,required:true,maxLength:140},
       {name:'amount_usd',label:txt('Amount (USD)','Monto (USD)'),type:'number',min:0,max:9999999999,step:'0.01',inputMode:'decimal',value:e.amount_usd===undefined?'':String(e.amount_usd),required:true},
@@ -369,7 +383,7 @@ const TABS={
         e.url&&h('p',{},h('a',{href:e.url,target:'_blank',rel:'noopener'},txt('Open PDF','Abrir PDF'))),
         tools(editor(close=>form(fields(e),async v=>{await store.save('estimates',{id:e.id,...v});await reload();},txt('Save','Guardar'),close)),erase('estimates',e,txt('Delete this estimate? This cannot be undone.','¿Borrar este estimado? No se puede deshacer.')))))):empty(txt('Estimates for your project will appear here.','Aquí aparecerán los estimados de la obra.'))];
   }},
-  pagos:{label:()=>txt('Payments','Pagos'),draw(p){
+  pagos:{part:'pagos',label:()=>txt('Payments','Pagos'),draw(p){
     const fields=(x={})=>[
       {name:'amount_usd',label:txt('Amount received (USD)','Monto recibido (USD)'),type:'number',min:'0.01',max:9999999999,step:'0.01',inputMode:'decimal',value:x.amount_usd===undefined?'':String(x.amount_usd),required:true},
       {name:'paid_on',label:txt('Payment date','Fecha del pago'),type:'date',value:x.paid_on||today(),required:true},
@@ -383,7 +397,7 @@ const TABS={
         tools(editor(close=>form(fields(x),async v=>{await store.save('payments',{id:x.id,...v});await reload();},txt('Save','Guardar'),close)),erase('payments',x,txt('Delete this payment? The balance will change.','¿Borrar este pago? El balance va a cambiar.')))))):empty(txt('Payments we receive will appear here.','Aquí aparecerán los pagos recibidos.')),
       !staff&&h('p',{className:'p-dim'},txt('Something does not match? Call us at (786) 956-7489.','¿Algo no coincide? Llámanos al (786) 956-7489.'))];
   }},
-  sugerencias:{label:()=>txt('Suggestions','Sugerencias'),draw:p=>[
+  sugerencias:{part:'sugerencias',label:()=>txt('Suggestions','Sugerencias'),draw:p=>[
     !staff&&form([{name:'body',label:txt('Your suggestion or request','Tu sugerencia o pedido'),type:'textarea',required:true,maxLength:1500}],async v=>{await store.save('suggestions',{project_id:p.id,body:v.body});await reload();},txt('Send suggestion','Enviar sugerencia')),
     p.suggestions.length?h('ul',{className:'p-list'},p.suggestions.map(s=>h('li',{className:'p-item'},
       h('div',{className:'p-row'},chip(staff&&s.status==='new'?txt('New','Nueva'):SUGGESTION[s.status](),s.status),h('span',{className:'p-dim'},day(s.created_at))),
@@ -393,7 +407,7 @@ const TABS={
         {name:'reply',label:txt('Reply','Respuesta'),type:'textarea',value:s.reply,maxLength:1500},
         {name:'status',label:txt('Status','Estado'),value:s.status==='new'?'reviewing':s.status,options:choices(SUGGESTION).slice(1)}],
         async v=>{await store.save('suggestions',{id:s.id,...v});await reload();},txt('Save reply','Guardar respuesta'),close),'plain'))))):staff&&empty(txt('The client has not sent suggestions yet.','El cliente aún no ha enviado sugerencias.'))]},
-  acceso:{staff:true,label:()=>txt('Client and details','Cliente y datos'),draw(p){
+  acceso:{part:'clientes',staff:true,label:()=>txt('Client and details','Cliente y datos'),draw(p){
     const a=p.access;
     const edit=(label,kind)=>opener(label,close=>form(clientFields(a||{}),async v=>{await store.saveAccess(p.id,clientData(v));await reload();},txt('Save client','Guardar cliente'),close),kind);
     const message=txt('Hi! You can follow your project with FixRight at https://fixrightga.com/portal.html. Sign in with your invoice number and the last 4 digits of your phone.','¡Hola! Puedes seguir tu obra con FixRight en https://fixrightga.com/portal.html. Entra con tu número de factura y los últimos 4 números de tu teléfono.');
@@ -409,15 +423,17 @@ const TABS={
       form(projectFields(p),async v=>{await store.save('projects',{id:p.id,...datesOrNull(v)});await reload();},txt('Save changes','Guardar cambios'))];
   }}
 };
+const opens=x=>staff?can(x.part):!x.staff;
 function draw(p,tab){
   const t=totals(p),many=staff||current.many;
   const fact=(label,value,extra)=>h('div',{className:'p-fact '+(extra||'')},h('dt',{},label),h('dd',{},value));
-  const names=Object.entries(TABS).filter(([,x])=>staff||!x.staff);
+  const names=Object.entries(TABS).filter(([,x])=>opens(x));
+  const work=!staff||can('avances'),amounts=!staff||can('pagos');
   show(topBar(),many&&h('a',{className:'p-back',href:'#'},staff?txt('‹ All clients','‹ Todos los clientes'):txt('‹ My projects','‹ Mis obras')),
     h('h1',{},p.title),
     h('div',{className:'p-row'},chip(PROJECT[p.status](),p.status),p.address&&h('span',{className:'p-dim'},p.address),p.target_date&&p.status!=='done'&&h('span',{className:'p-dim'},txt('Expected finish: ','Entrega estimada: ')+day(p.target_date))),
-    h('section',{className:'p-summary','aria-label':txt('Summary','Resumen')},progress(p.progress),
-      h('dl',{},fact(txt('Approved total','Total aprobado'),t.agreed?money(t.agreed):'—'),fact(txt('Paid','Pagado'),money(t.paid)),
+    (work||amounts)&&h('section',{className:'p-summary','aria-label':txt('Summary','Resumen')},work&&progress(p.progress),
+      amounts&&h('dl',{},fact(txt('Approved total','Total aprobado'),t.agreed?money(t.agreed):'—'),fact(txt('Paid','Pagado'),money(t.paid)),
         t.agreed&&t.balance<0?fact(txt('Credit','Saldo a favor'),money(-t.balance),'p-due'):fact(txt('Balance','Balance pendiente'),t.agreed?money(t.balance):'—','p-due'))),
     h('nav',{className:'p-tabs','aria-label':txt('Project sections','Secciones de la obra')},names.map(([key,x])=>h('a',{href:'#obra/'+p.id+'/'+key,'aria-current':key===tab?'page':null},x.label(),staff&&key==='sugerencias'&&p.unread>0&&h('span',{className:'p-count'},String(p.unread))))),
     h('div',{className:'p-body'},TABS[tab].draw(p).flat(2).filter(Boolean)));
@@ -430,18 +446,22 @@ async function route(){
   const mine=++turn;
   if(!root.childElementCount)show(h('p',{role:'status'},txt('Loading…','Cargando…')));
   try{
-    const role=await store.role();staff=!!role;owner=!!role?.owner;
+    const role=await store.role();staff=!!role;owner=!!role?.owner;parts=role?.parts||[];
+    const mode=staff&&(owner?'owner':parts.join());
     if(owner&&location.hash==='#administradores'){const members=await store.team();if(mine===turn){current=null;team(members);}return;}
-    if(staff&&location.hash.startsWith('#inventario')){
+    if(staff&&!onProjects()&&!can('inventario')){
+      current=null;return show(topBar(),h('h1',{},txt('FixRight team','Equipo FixRight')),empty(txt('You cannot open anything yet. Ask FixRight’s owner to choose what you can see.','Todavía no puedes abrir nada. Pídele al dueño de FixRight que elija qué puedes ver.')));
+    }
+    if(staff&&can('inventario')&&(location.hash.startsWith('#inventario')||!onProjects())){
       const [items,size]=await Promise.all([store.inventory(),store.warehouse()]);
       if(mine===turn){current=null;inventory(items,size,{materiales:'material',almacen:'board'}[location.hash.split('/')[1]]||'tool');}
       return;
     }
     let [,id,tab]=location.hash.slice(1).split('/');
     if(!location.hash.startsWith('#obra/'))id='';
-    if(!TABS[tab]||(TABS[tab].staff&&!staff))tab='avances';
+    if(!TABS[tab]||!opens(TABS[tab]))tab=Object.keys(TABS).find(k=>opens(TABS[k]));
     // Moving between sections of the same project does not need the network again.
-    if(id&&current?.project?.id===id&&current.staff===staff&&current.tab!==tab&&Date.now()-loadedAt<3e6){if(mine===turn){current.tab=tab;draw(current.project,tab);}return;}
+    if(id&&current?.project?.id===id&&current.mode===mode&&current.tab!==tab&&Date.now()-loadedAt<3e6){if(mine===turn){current.tab=tab;draw(current.project,tab);}return;}
     let many=false;
     if(!id||!staff){
       const projects=await store.projects();
@@ -455,7 +475,7 @@ async function route(){
     const project=await store.project(id);
     if(mine!==turn)return;
     if(!project){current=null;return go('');}
-    current={id,tab,staff,many,project};loadedAt=Date.now();draw(project,tab);
+    current={id,tab,mode,many,project};loadedAt=Date.now();draw(project,tab);
   }catch(e){
     if(mine!==turn)return;
     if(e.code==='signin')return login();

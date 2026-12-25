@@ -27,4 +27,5 @@ SQL
 "${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/fixright.sql
 "${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/administradores.sql
 "${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/inventario.sql
+"${run[@]}" "${sql[@]}" < fixright-home-renovations/supabase/permisos.sql
 "${run[@]}" "${sql[@]}" < tests/portal-access.sql
