@@ -59,9 +59,12 @@ Lo más reciente va arriba.
   de servicio decía Duluth, Minnesota, y ahora dice Duluth, Georgia. Google aprobó los dos cambios.
   Se agregó el servicio "Wallpaper installation / Papel tapiz", que quedó en revisión de Google.
   No se cambiaron el horario, las fotos ni los perfiles repetidos.
+- El dueño aprobó una descripción nueva para el perfil, que menciona cocinas, baños, sótanos y papel
+  tapiz y conserva los demás servicios. Se guardó y quedó en revisión de Google.
 - Con la aprobación del dueño, la portada, Servicios, Proyectos, Nosotros y el formulario ya no
   llevan `noindex`, así que Google puede mostrarlos. `portal.html` y `demo.html` siguen ocultos.
   También se quitaron los textos de "Vista previa" y "Vista privada" de esas páginas.
+  Probado en una copia local: las cinco páginas abren y el portal sigue oculto.
 
 ### 25 de diciembre de 2026
 
