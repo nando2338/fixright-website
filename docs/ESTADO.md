@@ -42,11 +42,11 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    chat funciona con respuestas locales. Ya usa IA.
 8. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
-9. **Página en Google:** todas las páginas llevan `noindex`, así que Google no las muestra en
-   las búsquedas. Quitarlo solo con la aprobación del dueño.
-10. **Perfil de Google Business:** que el dueño decida la descripción nueva, confirme el horario
-    (hoy dice lunes a viernes de 5 AM a 7 PM y sábado de 5 AM a 6 PM) y diga qué hacer con los
-    tres perfiles repetidos. Comprobar que Google publique el servicio de papel tapiz.
+9. **Página en Google:** desde el 29 de diciembre Google puede mostrarla. Falta comprobar que
+   aparezca en las búsquedas; puede tardar días o semanas.
+10. **Perfil de Google Business:** que el dueño confirme el horario (hoy dice lunes a viernes de
+    5 AM a 7 PM y sábado de 5 AM a 6 PM) y diga qué hacer con los tres perfiles repetidos.
+    Comprobar que Google publique el servicio de papel tapiz y la descripción nueva.
 
 ## Historial
 
@@ -58,7 +58,10 @@ Lo más reciente va arriba.
   era una dirección vieja que Google había rechazado; ahora es https://fixrightga.com. En las áreas
   de servicio decía Duluth, Minnesota, y ahora dice Duluth, Georgia. Google aprobó los dos cambios.
   Se agregó el servicio "Wallpaper installation / Papel tapiz", que quedó en revisión de Google.
-  No se cambiaron la descripción, el horario, las fotos ni los perfiles repetidos.
+  No se cambiaron el horario, las fotos ni los perfiles repetidos.
+- Con la aprobación del dueño, la portada, Servicios, Proyectos, Nosotros y el formulario ya no
+  llevan `noindex`, así que Google puede mostrarlos. `portal.html` y `demo.html` siguen ocultos.
+  También se quitaron los textos de "Vista previa" y "Vista privada" de esas páginas.
 
 ### 25 de diciembre de 2026
 
