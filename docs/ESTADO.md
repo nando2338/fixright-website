@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 25 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 29 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -19,6 +19,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Portal de clientes ("Mi obra") | Publicado. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Inventario de herramientas y materiales | Publicado dentro del portal (`portal.html#inventario`), solo para administradores. Las tablas ya están en Supabase. |
 | Permisos por persona en el portal | Publicado. El dueño marca en "Personas con acceso" qué partes abre cada una y lo cambia cuando quiera. La base de datos lo hace cumplir. |
+| Perfil de Google Business | Verificado, en la cuenta de Google del negocio. Muestra https://fixrightga.com, el teléfono del negocio y once ciudades de Georgia. En la cuenta personal del dueño hay tres perfiles repetidos sin verificar. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -41,9 +42,23 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    chat funciona con respuestas locales. Ya usa IA.
 8. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
+9. **Página en Google:** todas las páginas llevan `noindex`, así que Google no las muestra en
+   las búsquedas. Quitarlo solo con la aprobación del dueño.
+10. **Perfil de Google Business:** que el dueño decida la descripción nueva, confirme el horario
+    (hoy dice lunes a viernes de 5 AM a 7 PM y sábado de 5 AM a 6 PM) y diga qué hacer con los
+    tres perfiles repetidos. Comprobar que Google publique el servicio de papel tapiz.
+
 ## Historial
 
 Lo más reciente va arriba.
+
+### 29 de diciembre de 2026
+
+- A pedido del dueño se actualizó el perfil de Google Business (fuera del repositorio). El sitio web
+  era una dirección vieja que Google había rechazado; ahora es https://fixrightga.com. En las áreas
+  de servicio decía Duluth, Minnesota, y ahora dice Duluth, Georgia. Google aprobó los dos cambios.
+  Se agregó el servicio "Wallpaper installation / Papel tapiz", que quedó en revisión de Google.
+  No se cambiaron la descripción, el horario, las fotos ni los perfiles repetidos.
 
 ### 25 de diciembre de 2026
 
