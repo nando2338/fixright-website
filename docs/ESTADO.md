@@ -19,7 +19,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Portal de clientes ("Mi obra") | Publicado. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Inventario de herramientas y materiales | Publicado dentro del portal (`portal.html#inventario`), solo para administradores. Las tablas ya están en Supabase. |
 | Permisos por persona en el portal | Publicado. El dueño marca en "Personas con acceso" qué partes abre cada una y lo cambia cuando quiera. La base de datos lo hace cumplir. |
-| Perfil de Google Business | Verificado, en la cuenta de Google del negocio. Muestra https://fixrightga.com, el teléfono del negocio y once ciudades de Georgia. En la cuenta personal del dueño hay tres perfiles repetidos sin verificar. |
+| Perfil de Google Business | Verificado, en la cuenta de Google del negocio. Muestra https://fixrightga.com, el teléfono del negocio y once ciudades de Georgia. Es el único: los tres repetidos sin verificar se quitaron. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
 
 ## Qué falta
@@ -44,9 +44,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    ("Prueba Interna") cuando el dueño lo apruebe.
 9. **Página en Google:** desde el 29 de diciembre Google puede mostrarla. Falta comprobar que
    aparezca en las búsquedas; puede tardar días o semanas.
-10. **Perfil de Google Business:** que el dueño confirme el horario (hoy dice lunes a viernes de
-    5 AM a 7 PM y sábado de 5 AM a 6 PM) y diga qué hacer con los tres perfiles repetidos.
-    Comprobar que Google publique el servicio de papel tapiz y la descripción nueva.
+10. **Perfil de Google Business:** comprobar que Google publique el servicio de papel tapiz.
 
 ## Historial
 
@@ -58,9 +56,13 @@ Lo más reciente va arriba.
   era una dirección vieja que Google había rechazado; ahora es https://fixrightga.com. En las áreas
   de servicio decía Duluth, Minnesota, y ahora dice Duluth, Georgia. Google aprobó los dos cambios.
   Se agregó el servicio "Wallpaper installation / Papel tapiz", que quedó en revisión de Google.
-  No se cambiaron el horario, las fotos ni los perfiles repetidos.
+  No se cambiaron el horario ni las fotos.
 - El dueño aprobó una descripción nueva para el perfil, que menciona cocinas, baños, sótanos y papel
-  tapiz y conserva los demás servicios. Se guardó y quedó en revisión de Google.
+  tapiz y conserva los demás servicios. Google ya la publicó.
+- El dueño confirmó que el horario del perfil está bien: lunes a viernes de 5 AM a 7 PM y sábado de
+  5 AM a 6 PM. También aprobó quitar los tres perfiles repetidos sin verificar de su cuenta personal.
+  Se quitaron y no se pueden recuperar; el perfil verificado sigue igual. Google avisa que el nombre
+  o la dirección de los quitados pueden seguir saliendo en Maps.
 - Con la aprobación del dueño, la portada, Servicios, Proyectos, Nosotros y el formulario ya no
   llevan `noindex`, así que Google puede mostrarlos. `portal.html` y `demo.html` siguen ocultos.
   También se quitaron los textos de "Vista previa" y "Vista privada" de esas páginas.
