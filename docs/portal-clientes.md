@@ -59,7 +59,7 @@ Renovations LLC":
   Authentication > Users y ejecutar:
   `insert into public.fr_staff(user_id,role) select id,'admin' from auth.users where email='CORREO';`
 - Después se ejecuta `fixright-home-renovations/supabase/administradores.sql`, que lo deja como dueño,
-  luego `inventario.sql`, luego `permisos.sql` y luego `estimados.sql` (este último, pendiente en el Supabase real).
+  luego `inventario.sql`, luego `permisos.sql` y luego `estimados.sql`.
 
 Probado el mismo día con clientes inventados: cada uno vio solo su obra y sus fotos. El
 detalle está en [ESTADO.md](ESTADO.md). El portal no borra obras completas: se borran en Supabase.
