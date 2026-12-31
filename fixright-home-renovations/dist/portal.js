@@ -532,7 +532,7 @@ function floorSurvey(p,projects){
     const before=[...root.childNodes];
     quoteEditor(p,null,projects,{title:txt('Installation: ','Instalación de ')+floor,detail,items:floorLines(a,rooms,floor,txt)},()=>{show(...before);scrollTo(0,0);});
     scrollTo(0,0);
-  },txt('Work out the estimate','Calcular el estimado'),()=>go(p?'obra/'+p.id+'/estimados':'estimados'));
+  },txt('Continue','Continuar'),()=>go(p?'obra/'+p.id+'/estimados':'estimados'));
   f.classList.add('q-form');
   f.addEventListener('input',e=>{if(e.target.name==='base_feet')typed=true;refresh();});
   refresh();
@@ -570,7 +570,7 @@ function quoteEditor(p,e,projects=[],start,again){
     const made=chosen||(created??=await store.save('projects',{title:v.title,address,status:'planning'}));
     const row=await store.save('estimates',{...(e?{id:e.id}:{project_id:made.id,status:'draft'}),...v,discount_usd:t.discount/100,amount_usd:t.total/100,valid_until:v.valid_until||null});
     current=null;go('obra/'+made.id+'/estimados/'+row.id);
-  },e?txt('Save changes','Guardar cambios'):txt('Save draft','Guardar borrador'),()=>go(back.slice(1)));
+  },e?txt('Save changes','Guardar cambios'):txt('Generate estimate','Generar estimado'),()=>go(back.slice(1)));
   f.classList.add('q-form');f.addEventListener('input',refresh);refresh();
   show(topBar(),again?h('button',{type:'button',className:'p-btn p-plain q-again',onclick:again},txt('‹ Back to the questions','‹ Volver a las preguntas')):h('a',{className:'p-back',href:back},txt('‹ Back','‹ Volver')),h('h1',{},e?txt('Edit estimate','Editar estimado'):start?txt('Review the estimate','Revisa el estimado'):txt('New estimate','Nuevo estimado')),
     h('p',{className:'p-lead'},p?p.title:txt('For someone new, it creates the project too. The client’s invoice number can wait until they hire you.','Si la persona es nueva, también crea la obra. El número de factura del cliente puede esperar hasta que te contrate.')),

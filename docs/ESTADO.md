@@ -62,8 +62,9 @@ Lo más reciente va arriba.
   pregunte todo lo necesario. Se construyó la sección "Estimados": el de piso pregunta medidas por
   cuarto, tipo de piso, quién compra el material, y si hay que quitar, nivelar, mover muebles, poner
   zócalos, transiciones o escalera. Con eso arma los renglones y el total. "Otro trabajo" empieza en
-  blanco. Los precios los pone el dueño; el portal no trae ninguno. El estimado se guarda como
-  borrador, que el cliente no ve, y se puede guardar en PDF.
+  blanco. Los precios los pone el dueño; el portal no trae ninguno. El botón
+  "Generar estimado" (lo pidió el dueño) lo arma con el logo de FixRight. Queda como borrador, que el
+  cliente no ve, y se puede guardar en PDF.
   - Probado: pruebas automáticas; reglas en un PostgreSQL temporal (el cliente no ve borradores ni
     cambia montos, y el total siempre es la suma de los renglones); y las pantallas, en español en
     tamaño de teléfono y en inglés en computadora, con datos de ejemplo y contra una copia local de
