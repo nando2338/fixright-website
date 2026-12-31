@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 29 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 30 de diciembre de 2026 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -18,6 +18,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Publicado. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Inventario de herramientas y materiales | Publicado dentro del portal (`portal.html#inventario`), solo para administradores. Las tablas ya están en Supabase. |
+| Estimados hechos en el portal | Publicado. Sección "Estimados" (`portal.html#estimados`), con el estimado de piso que pregunta medidas y precios. Las tablas ya están en Supabase. |
 | Permisos por persona en el portal | Publicado. El dueño marca en "Personas con acceso" qué partes abre cada una y lo cambia cuando quiera. La base de datos lo hace cumplir. |
 | Perfil de Google Business | Verificado, en la cuenta de Google del negocio. Muestra https://fixrightga.com, el teléfono del negocio y once ciudades de Georgia. En la cuenta personal del dueño hay tres perfiles repetidos sin verificar. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
@@ -38,19 +39,40 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    parte se probó en una copia de la base, no en la real.
 6. **Permisos por persona:** que el dueño agregue a la primera persona con su propia sesión. Con el
    Supabase real falta probar las pantallas y el enlace de invitación con casillas.
-7. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
+7. **Estimados en el portal:** que el dueño haga el primero de piso con su sesión y diga qué cambiar.
+   Después, hacer las preguntas de los demás trabajos.
+8. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
-8. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
+9. **Trabaja con nosotros:** borrar en Netlify las dos solicitudes de prueba
    ("Prueba Interna") cuando el dueño lo apruebe.
-9. **Página en Google:** desde el 29 de diciembre Google puede mostrarla. Falta comprobar que
+10. **Página en Google:** desde el 29 de diciembre Google puede mostrarla. Falta comprobar que
    aparezca en las búsquedas; puede tardar días o semanas.
-10. **Perfil de Google Business:** que el dueño confirme el horario (hoy dice lunes a viernes de
+11. **Perfil de Google Business:** que el dueño confirme el horario (hoy dice lunes a viernes de
     5 AM a 7 PM y sábado de 5 AM a 6 PM) y diga qué hacer con los tres perfiles repetidos.
     Comprobar que Google publique el servicio de papel tapiz y la descripción nueva.
 
 ## Historial
 
 Lo más reciente va arriba.
+
+### 30 de diciembre de 2026
+
+- El dueño pidió hacer los estimados en el portal, empezando por uno de piso que pida las medidas y
+  pregunte todo lo necesario. Se construyó la sección "Estimados": el de piso pregunta medidas por
+  cuarto, tipo de piso, quién compra el material, y si hay que quitar, nivelar, mover muebles, poner
+  zócalos, transiciones o escalera. Con eso arma los renglones y el total. "Otro trabajo" empieza en
+  blanco. Los precios los pone el dueño; el portal no trae ninguno. El botón
+  "Generar estimado" (lo pidió el dueño) lo arma con el logo de FixRight. Queda como borrador, que el
+  cliente no ve, y se puede guardar en PDF.
+  - Probado: pruebas automáticas; reglas en un PostgreSQL temporal (el cliente no ve borradores ni
+    cambia montos, y el total siempre es la suma de los renglones); y las pantallas, en español en
+    tamaño de teléfono y en inglés en computadora, con datos de ejemplo y contra una copia local de
+    la base con PostgREST.
+  - Con la aprobación del dueño se ejecutó `estimados.sql` en el Supabase real. Comprobado allí con
+    datos inventados, en una prueba que se deshizo sola: el total salió de los renglones y el cliente
+    no vio el borrador, pero sí el estimado ya mostrado.
+  - Sin probar: hacer uno con la sesión del dueño en la página real y guardar el PDF desde un
+    teléfono de verdad.
 
 ### 29 de diciembre de 2026
 

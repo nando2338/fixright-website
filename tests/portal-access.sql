@@ -67,6 +67,25 @@ select pg_temp.denied(q) from unnest(array[
   $$insert into storage.objects(bucket_id,name) values('fixright-obras','11111111-1111-1111-1111-111111111111/x.jpg')$$,
   $$delete from storage.objects$$]) q;
 
+-- Estimados con renglones: el total sale de los renglones y el borrador no lo ve el cliente.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.fr_estimates(id,project_id,title,amount_usd,status,discount_usd,items) values('44444444-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111','Baño',1,'draft',10,
+  '[{"description":"Cerámica","quantity":12.5,"unit":"sq ft","price":4.33},{"description":"Pintura","quantity":1,"unit":"","price":300}]');
+select pg_temp.rows($$public.fr_estimates where status='draft' and amount_usd=344.13$$,1);
+update public.fr_estimates set amount_usd=5 where status='draft';
+select pg_temp.rows($$public.fr_estimates where status='draft' and amount_usd=344.13$$,1);
+select pg_temp.denied('update public.fr_estimates set '||x||$$ where status='draft'$$) from unnest(array['discount_usd=400','valid_until=issued_on-1',$$file_path=project_id||'/z.pdf'$$,$$items='{}'$$,
+  $$items='[{"description":"","quantity":1,"unit":"","price":1}]'$$,$$items='[{"description":"x","quantity":-1,"unit":"","price":1}]'$$,$$items='[{"description":"x","quantity":1,"price":1}]'$$,$$items='[{"description":"x","quantity":"1","unit":"","price":1}]'$$,$$items='[7]'$$]) x;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.rows('public.fr_estimates',1);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.fr_estimates set status='pending' where status='draft';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.rows($$public.fr_estimates where jsonb_array_length(items)=2$$,1);
+select pg_temp.denied($$update public.fr_estimates set items='[]'$$);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+select pg_temp.rows('public.fr_estimates',1);
+
 -- Una cuenta sin obra no ve nada; sin sesión no hay ni permiso de lectura.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ff');
 select pg_temp.rows('public.'||t,0) from unnest(array['fr_staff','fr_projects','fr_members','fr_access','fr_login_attempts','fr_updates','fr_media','fr_estimates','fr_payments','fr_suggestions']) t;

@@ -5,6 +5,37 @@ export function totals(project){
   const paid=project.payments.reduce((n,p)=>n+cents(p.amount_usd),0);
   return {agreed,paid,balance:agreed-paid};
 }
+// Each line is rounded to the cent, the same way the database does it (estimados.sql).
+export const lineCents=i=>Math.round(cents(i.quantity)*cents(i.price)/100);
+export function quoteTotals(items,discount){
+  const subtotal=items.reduce((n,i)=>n+lineCents(i),0),off=cents(discount);
+  return {subtotal,discount:off,total:subtotal-off};
+}
+// Flooring: measurements in feet and inches, areas in square feet, borders in linear feet.
+const two=n=>Math.round(n*100)/100;
+export function roomSize(r){
+  const long=+r.long_ft+(+r.long_in||0)/12,wide=+r.wide_ft+(+r.wide_in||0)/12;
+  return {area:two(long*wide),border:two(2*(long+wide))};
+}
+export function floorSize(rooms){
+  const sizes=rooms.map(roomSize);
+  return {area:two(sizes.reduce((n,s)=>n+s.area,0)),border:two(sizes.reduce((n,s)=>n+s.border,0))};
+}
+// Turns the answers into the lines of the estimate. Every price comes from whoever fills it in.
+export function floorLines(a,rooms,floor,tr){
+  const {area}=floorSize(rooms),lines=[];
+  const add=(description,quantity,unit,price)=>+quantity>0&&lines.push({description,quantity:+quantity,unit,price:+price});
+  if(a.buyer==='fixright')add(tr('Material: ','Material: ')+(a.product||floor)+(+a.waste?tr(' (includes '+a.waste+'% extra for cuts)',' (incluye '+a.waste+'% extra por cortes)'):''),two(area*(1+a.waste/100)),'sq ft',a.material_price);
+  add(tr('Installation: ','Instalación: ')+floor,area,'sq ft',a.install_price);
+  if(a.remove==='yes')add(tr('Remove and haul away the current floor','Quitar y botar el piso actual'),area,'sq ft',a.remove_price);
+  if(a.under==='yes')add(tr('Underlayment','Base para el piso (underlayment)'),area,'sq ft',a.under_price);
+  if(a.level==='yes')add(tr('Level or repair the subfloor','Nivelar o reparar el subpiso'),1,'',a.level_price);
+  if(a.base!=='no')add(a.base==='new'?tr('New baseboards, installed','Zócalos (baseboards) nuevos, instalados'):tr('Remove and reinstall the current baseboards','Quitar y volver a poner los zócalos (baseboards)'),a.base_feet,tr('linear ft','pies lineales'),a.base_price);
+  if(a.edges==='yes')add(tr('Transition strips between floors','Transiciones entre pisos'),a.edges_count,tr('pieces','piezas'),a.edges_price);
+  if(a.stairs==='yes')add(tr('Stairs','Escalera'),a.stairs_count,tr('steps','escalones'),a.stairs_price);
+  if(a.furniture==='yes')add(tr('Move furniture','Mover muebles'),1,'',a.furniture_price);
+  return lines;
+}
 const newest=key=>(a,b)=>b[key].localeCompare(a[key])||String(b.created_at).localeCompare(String(a.created_at));
 export function arrange(p){
   p.updates.sort(newest('happened_on'));p.payments.sort(newest('paid_on'));p.estimates.sort(newest('issued_on'));
@@ -107,7 +138,7 @@ export function liveStore(url,key,{fetcher=(...a)=>fetch(...a),storage=localStor
       keep(invited.session);invited=null;
     },
     async projects(){
-      const rows=await api('/rest/v1/fr_projects?select=*,updates:fr_updates(progress,happened_on,created_at),estimates:fr_estimates(amount_usd,status,issued_on,created_at),payments:fr_payments(amount_usd,paid_on,created_at),suggestions:fr_suggestions(status,created_at),access:fr_access(name,invoice)&order=created_at.desc');
+      const rows=await api('/rest/v1/fr_projects?select=*,updates:fr_updates(progress,happened_on,created_at),estimates:fr_estimates(id,title,items,amount_usd,status,client_name,issued_on,created_at),payments:fr_payments(amount_usd,paid_on,created_at),suggestions:fr_suggestions(status,created_at),access:fr_access(name,invoice)&order=created_at.desc');
       return rows.map(p=>arrange({...p,access:[p.access].flat()[0]||null,media:[]}));
     },
     async project(id){
@@ -176,7 +207,8 @@ export function sampleStore(tr){
         {id:'m2',update_id:null,kind:'video',url:'apartment.mp4',caption:tr('Walkthrough','Recorrido'),created_at:at('2026-12-21')},
         {id:'m3',update_id:'u2',kind:'photo',url:'work63.webp',caption:'',created_at:at('2026-12-14')}],
       estimates:[
-        {id:'e2',title:tr('Heated floor (additional)','Piso con calefacción (adicional)'),detail:tr('Materials and installation.','Material e instalación.'),amount_usd:1200,status:'pending',issued_on:'2026-12-20',created_at:at('2026-12-20')},
+        {id:'e2',title:tr('Heated floor (additional)','Piso con calefacción (adicional)'),detail:tr('Materials and installation. The thermostat is included.','Material e instalación. El termostato está incluido.'),amount_usd:1200,client_name:tr('Sample client','Cliente de ejemplo'),discount_usd:75,valid_until:'2027-01-19',terms:tr('50% to begin and 50% when finished.','50% para empezar y 50% al terminar.'),
+          items:[{description:tr('Heating mat','Malla de calefacción'),quantity:60,unit:'sq ft',price:12.5},{description:tr('Installation and electrical connection','Instalación y conexión eléctrica'),quantity:1,unit:'',price:525}],status:'pending',issued_on:'2026-12-20',created_at:at('2026-12-20')},
         {id:'e1',title:tr('Primary bathroom remodel','Remodelación del baño principal'),detail:tr('Demolition, plumbing, waterproofing, tile, vanity and paint.','Demolición, plomería, impermeabilización, cerámica, mueble y pintura.'),amount_usd:10000,status:'approved',issued_on:'2026-11-24',created_at:at('2026-11-24')}],
       payments:[
         {id:'p2',paid_on:'2026-12-15',amount_usd:3000,method:'zelle',note:tr('Second payment','Segundo pago'),created_at:at('2026-12-15')},
@@ -203,7 +235,7 @@ export function sampleStore(tr){
   let all=make(),items=stock(),size={id:true,letters:6,numbers:6};
   // Like the database, it leaves out what the person being tried out cannot open.
   const hidden={clientes:{access:null},avances:{updates:[],media:[]},pagos:{estimates:[],payments:[]},sugerencias:{suggestions:[]}};
-  const copy=p=>arrange(Object.assign(structuredClone(p),...Object.keys(hidden).filter(x=>staff&&as&&!as.parts.includes(x)).map(x=>structuredClone(hidden[x]))));
+  const copy=p=>arrange(Object.assign(structuredClone(p),{estimates:structuredClone(p.estimates).filter(e=>staff||e.status!=='draft')},...Object.keys(hidden).filter(x=>staff&&as&&!as.parts.includes(x)).map(x=>structuredClone(hidden[x]))));
   const owner=row=>all.find(p=>p.id===row.project_id);
   return {
     demo:true,

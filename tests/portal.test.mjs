@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {cleanStaff} from '../netlify/lib/portal-staff.mjs';
 import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
 import {createHandler as staffHandler} from '../netlify/functions/fixright-portal-staff.mjs';
-import {totals,arrange,isLow,PARTS,cleanSpot,spotFits,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
+import {totals,quoteTotals,floorSize,floorLines,arrange,isLow,PARTS,cleanSpot,spotFits,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
 const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
 const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k],url='https://x.supabase.co';
 const enter=(handler,{body={invoice:' FR-1024 ',phone4:'4821'},origin=site,context={ip:'203.0.113.9'}}={})=>handler(new Request(site+'/api/fixright-portal-login',{method:'POST',headers:{origin},body:JSON.stringify(body)}),context);
@@ -138,4 +138,25 @@ test('an invitation is used once even if the first password is rejected',async()
   weak=false;await store.choosePassword('hash','otra clave larga');
   assert.equal(store.signedIn(),true);assert.deepEqual(seen,['verify','user','user']);
   await assert.rejects(liveStore('https://x','pk',{storage,fetcher:async()=>Response.json({},{status:403})}).choosePassword('old','x'),{code:'link'});
+});
+test('an estimate adds its lines to the cent and takes the discount off',()=>{
+  assert.deepEqual(quoteTotals([{quantity:12.5,price:4.33},{quantity:1,price:300}],'10'),{subtotal:35413,discount:1000,total:34413});
+  assert.deepEqual(quoteTotals([{quantity:1.15,price:1.1}],''),{subtotal:127,discount:0,total:127});
+});
+test('the sample hides a draft from the client until it is shown',async()=>{
+  const s=sampleStore(a=>a);s.view(true);
+  const e=await s.save('estimates',{project_id:'bath',title:'Q',items:[{description:'x',quantity:1,unit:'',price:5}],amount_usd:5,status:'draft',issued_on:'2026-12-30'});
+  const seen=async()=>{s.view(false);const p=await s.project('bath');s.view(true);return p.estimates.some(x=>x.id===e.id);};
+  assert.equal(await seen(),false);
+  await s.save('estimates',{id:e.id,status:'pending'});
+  assert.equal(await seen(),true);
+});
+test('a flooring estimate turns measurements and answers into lines',()=>{
+  const rooms=[{long_ft:'12',long_in:'6',wide_ft:'10',wide_in:''},{long_ft:'5',long_in:'',wide_ft:'3',wide_in:''}],es=(a,b)=>b;
+  assert.deepEqual(floorSize(rooms),{area:140,border:61});
+  const no={floor:'vinyl',product:'',buyer:'client',waste:'10',material_price:'',install_price:'2',under:'no',remove:'no',level:'no',furniture:'no',base:'no',base_feet:'61',base_price:'',edges:'no',stairs:'no'};
+  assert.deepEqual(floorLines(no,rooms,'piso',es),[{description:'Instalación: piso',quantity:140,unit:'sq ft',price:2}]);
+  const all=floorLines({...no,buyer:'fixright',material_price:'3.5',under:'yes',under_price:'0.5',remove:'yes',remove_price:'1',level:'yes',level_price:'200',furniture:'yes',furniture_price:'50',base:'new',base_price:'4',edges:'yes',edges_count:'2',edges_price:'25',stairs:'yes',stairs_count:'13',stairs_price:'60'},rooms,'piso',es);
+  assert.deepEqual(all.map(i=>[i.quantity,i.price]),[[154,3.5],[140,2],[140,1],[140,0.5],[1,200],[61,4],[2,25],[13,60],[1,50]]);
+  assert.equal(quoteTotals(all,0).total,(539+280+140+70+200+244+50+780+50)*100);
 });
