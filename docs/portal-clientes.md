@@ -19,6 +19,12 @@ sigue en `portal.html?ejemplo`, sin ningún enlace que lleve allí: solo sirve p
   (`fr_private.may`, en `permisos.sql`), no solo la página, y un cambio vale al instante. Quien tiene
   cualquiera de las cuatro primeras ve el nombre, la dirección y las fechas de todas las obras. La
   lista de partes está en `permisos.sql`, `portal-data.js` y `portal-staff.mjs`; una prueba compara las tres.
+- **Estimados:** `portal.html#estimados`, para quien tenga la parte `pagos`. Se guardan en `fr_estimates`
+  con renglones (`items`); la base de datos calcula el total (`estimados.sql`). Un borrador (`draft`)
+  solo lo ve el equipo. Los estimados de antes, con monto a mano o PDF, siguen igual.
+  "Estimado de piso" hace las preguntas (`floorSurvey` en `portal.js`) y `floorLines`, en
+  `portal-data.js`, las convierte en renglones. Los últimos precios se recuerdan solo en ese aparato.
+  Para alguien nuevo se crea también la obra, sin factura ni entrada; eso necesita además la parte `clientes`.
 - **Inventario:** `portal.html#inventario`, para el dueño y quien tenga esa parte. Usa la tabla `fr_inventory`,
   que se crea con `fixright-home-renovations/supabase/inventario.sql`. Los botones −1 y +1 suman
   en la base de datos (`fr_inventory_move`), para que dos personas a la vez no se borren la cuenta.
@@ -53,7 +59,7 @@ Renovations LLC":
   Authentication > Users y ejecutar:
   `insert into public.fr_staff(user_id,role) select id,'admin' from auth.users where email='CORREO';`
 - Después se ejecuta `fixright-home-renovations/supabase/administradores.sql`, que lo deja como dueño,
-  luego `inventario.sql` y luego `permisos.sql`.
+  luego `inventario.sql`, luego `permisos.sql` y luego `estimados.sql` (este último, pendiente en el Supabase real).
 
 Probado el mismo día con clientes inventados: cada uno vio solo su obra y sus fotos. El
 detalle está en [ESTADO.md](ESTADO.md). El portal no borra obras completas: se borran en Supabase.

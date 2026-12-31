@@ -1,6 +1,6 @@
 // "Mi obra": what each client sees, and the same screens with editing tools for FixRight's team.
 import {projectURL,publishableKey} from './portal-config.js';
-import {liveStore,sampleStore,totals,isLow,PARTS,letter,cleanSpot,spotFits,PortalError} from './portal-data.js';
+import {liveStore,sampleStore,totals,quoteTotals,lineCents,roomSize,floorSize,floorLines,isLow,PARTS,letter,cleanSpot,spotFits,PortalError} from './portal-data.js';
 
 // lang, language, txt and smallPhoto come from the page's shared scripts.
 const root=document.getElementById('mi-obra');
@@ -25,7 +25,7 @@ const money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).
 const day=d=>d?new Date(d.length===10?d+'T12:00':d).toLocaleDateString(lang==='es'?'es-US':'en-US',{day:'numeric',month:'long',year:'numeric'}):'';
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);};
 const PROJECT={planning:()=>txt('Planning','En preparación'),active:()=>txt('In progress','En obra'),paused:()=>txt('Paused','En pausa'),done:()=>txt('Finished','Terminada')};
-const ESTIMATE={pending:()=>txt('Awaiting approval','Por aprobar'),approved:()=>txt('Approved','Aprobado'),declined:()=>txt('Declined','No aprobado')};
+const ESTIMATE={draft:()=>txt('Draft · only the team sees it','Borrador · solo lo ve el equipo'),pending:()=>txt('Awaiting approval','Por aprobar'),approved:()=>txt('Approved','Aprobado'),declined:()=>txt('Declined','No aprobado')};
 const SUGGESTION={new:()=>txt('Sent','Enviada'),reviewing:()=>txt('Under review','En revisión'),accepted:()=>txt('Accepted','Aceptada'),declined:()=>txt('Not possible','No es posible')};
 const METHOD={cash:()=>txt('Cash','Efectivo'),check:()=>txt('Check','Cheque'),zelle:()=>'Zelle',card:()=>txt('Card','Tarjeta'),transfer:()=>txt('Bank transfer','Transferencia'),other:()=>txt('Other','Otro')};
 const can=(...any)=>owner||any.some(x=>parts.includes(x));
@@ -48,6 +48,9 @@ const ERRORS={
   type:()=>txt('That file type cannot be used. Choose JPG photos, MP4 or MOV videos, or a PDF.','Ese tipo de archivo no se puede usar. Elige fotos JPG, videos MP4 o MOV, o un PDF.'),
   spot:()=>txt('That position is not in your storage. Check it, or change the storage size in “Storage”.','Esa posición no existe en tu almacén. Revísala o cambia el tamaño en “Almacén”.'),
   smaller:()=>txt('Some things are in positions that would disappear. Move them first.','Hay cosas en posiciones que desaparecerían. Muévelas primero.'),
+  dates:()=>txt('“Valid until” must be after the date of the estimate.','“Válido hasta” tiene que ser después de la fecha del estimado.'),
+  area:()=>txt('Write the length and width of at least one area.','Escribe el largo y el ancho de al menos un área.'),
+  discount:()=>txt('The discount is larger than the sum of the lines.','El descuento es mayor que la suma de los renglones.'),
   failed:()=>txt('We could not complete this. Try again.','No se pudo completar. Intenta de nuevo.')
 };
 const explain=e=>(ERRORS[e instanceof PortalError?e.code:'failed']||ERRORS.failed)();
@@ -75,10 +78,11 @@ function form(fields,save,submit,cancel){
     e.preventDefault();
     run(go,note,()=>{
       const values={};
-      for(const {name,type} of fields){const el=f.elements[name];values[name]=type==='checks'?[...f.querySelectorAll('[name='+name+']:checked')].map(x=>x.value):type==='file'?[...el.files]:type==='password'?el.value:el.value.trim();}
+      for(const {name,type,read} of fields){if(type==='node'){if(read)values[name]=read();continue;}const el=f.elements[name];values[name]=type==='checks'?[...f.querySelectorAll('[name='+name+']:checked')].map(x=>x.value):type==='file'?[...el.files]:type==='password'?el.value:el.value.trim();}
       return save(values,text=>{note.className='p-note';note.textContent=text;});
     });
-  }},fields.map(({name,label,type='text',value='',options,hint,...rest})=>{
+  }},fields.map(({name,label,type='text',value='',options,hint,node,...rest})=>{
+    if(type==='node')return node;
     if(type==='checks')return h('fieldset',{className:'p-checks'},h('legend',{},label),options.map(([v,text,about])=>h('label',{},h('input',{type:'checkbox',name,value:v,checked:value.includes(v)}),h('span',{},text,h('small',{},about)))));
     let input;
     if(options)input=h('select',{name,...rest},options.map(([v,text])=>h('option',{value:v,selected:v===value},text)));
@@ -100,7 +104,7 @@ const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash
 
 function login(){
   turn++;current=null;
-  const team=/^#(equipo|inventario)/.test(location.hash);
+  const team=/^#(equipo|inventario|estimados)/.test(location.hash);
   show(h('h1',{},team?txt('FixRight team','Equipo FixRight'):txt('My project','Mi obra')),
     !team&&h('p',{className:'p-lead'},txt('Sign in to see the progress, photos, estimates and payments of your project.','Entra para ver los avances, las fotos, los estimados y los pagos de tu obra.')),
     team?form([
@@ -142,7 +146,7 @@ const datesOrNull=v=>({...v,start_date:v.start_date||null,target_date:v.target_d
 
 function list(projects){
   show(topBar(),h('h1',{},staff?txt('Clients and projects','Clientes y obras'):txt('My projects','Mis obras')),
-    staff&&can('inventario')&&h('div',{className:'p-row p-menu'},h('a',{className:'p-btn p-plain',href:'#inventario'},txt('Tools and materials','Herramientas y materiales')),owner&&h('a',{className:'p-btn p-plain',href:'#administradores'},txt('People with access','Personas con acceso'))),
+    staff&&can('pagos','inventario')&&h('div',{className:'p-row p-menu'},can('pagos')&&h('a',{className:'p-btn p-plain',href:'#estimados'},txt('Estimates','Estimados')),can('inventario')&&h('a',{className:'p-btn p-plain',href:'#inventario'},txt('Tools and materials','Herramientas y materiales')),owner&&h('a',{className:'p-btn p-plain',href:'#administradores'},txt('People with access','Personas con acceso'))),
     staff&&can('clientes')&&opener(txt('New client','Nuevo cliente'),close=>{
       let made; // Kept so that correcting a repeated invoice does not create the project twice.
       return form([...clientFields(),...projectFields()],async({name,phone,invoice,...v})=>{
@@ -152,10 +156,10 @@ function list(projects){
       },txt('Create client','Crear cliente'),close);
     }),
     projects.length?h('ul',{className:'p-list'},projects.map(p=>{
-      const t=totals(p);
+      const t=totals(p),quoted=p.estimates.find(e=>e.client_name)?.client_name;
       return h('li',{},h('a',{className:'p-project',href:'#obra/'+p.id},
         h('span',{className:'p-row'},h('strong',{},p.title),chip(PROJECT[p.status](),p.status),staff&&p.unread>0&&chip(p.unread+' '+txt(p.unread===1?'new suggestion':'new suggestions',p.unread===1?'sugerencia nueva':'sugerencias nuevas'),'new')),
-        (p.access||p.address)&&h('span',{className:'p-dim'},[staff&&p.access&&p.access.name+' · '+txt('Invoice ','Factura ')+p.access.invoice,p.address].filter(Boolean).join(' · ')),(!staff||can('avances'))&&progress(p.progress),
+        (p.access||p.address||staff&&quoted)&&h('span',{className:'p-dim'},[staff&&(p.access?p.access.name+' · '+txt('Invoice ','Factura ')+p.access.invoice:quoted),p.address].filter(Boolean).join(' · ')),(!staff||can('avances'))&&progress(p.progress),
         t.agreed>0&&h('span',{className:'p-dim'},txt('Balance: ','Balance: ')+money(t.balance))));
     })):empty(can('clientes')?txt('Create your first client to begin.','Crea tu primer cliente para empezar.'):txt('There are no projects yet.','Todavía no hay obras.')));
 }
@@ -365,22 +369,23 @@ const TABS={
       {name:'amount_usd',label:txt('Amount (USD)','Monto (USD)'),type:'number',min:0,max:9999999999,step:'0.01',inputMode:'decimal',value:e.amount_usd===undefined?'':String(e.amount_usd),required:true},
       {name:'detail',label:txt('What it includes','Qué incluye'),type:'textarea',value:e.detail,maxLength:4000},
       {name:'issued_on',label:txt('Date','Fecha'),type:'date',value:e.issued_on||today(),required:true},
-      {name:'status',label:txt('Status','Estado'),value:e.status||'pending',options:choices(ESTIMATE),hint:txt('Only approved estimates count toward the total.','Solo los aprobados suman al total de la obra.')}];
+      {name:'status',label:txt('Status','Estado'),value:e.status||'pending',options:choices(ESTIMATE).slice(1),hint:txt('Only approved estimates count toward the total.','Solo los aprobados suman al total de la obra.')}];
     return [
-      staff&&opener(txt('Add estimate','Agregar estimado'),close=>form([...fields(),fileField('application/pdf',{label:txt('PDF (optional)','PDF (opcional)')})],
+      staff&&newEstimate('#obra/'+p.id+'/estimados/'),
+      staff&&opener(txt('Add one already made (amount or PDF)','Agregar uno ya hecho (monto o PDF)'),close=>form([...fields(),fileField('application/pdf',{label:txt('PDF (optional)','PDF (opcional)')})],
         async({files,...v},tell)=>{
           let file_path=null;
           if(files[0]){tell(txt('Uploading…','Subiendo…'));file_path=await store.upload(p.id,files[0]);}
           try{await store.save('estimates',{project_id:p.id,...v,file_path});}
           catch(e){if(file_path)await store.removeFiles([file_path]).catch(()=>{});throw e;}
           await reload();
-        },txt('Save estimate','Guardar estimado'),close)),
+        },txt('Save estimate','Guardar estimado'),close),'plain'),
       p.estimates.length?h('ul',{className:'p-list'},p.estimates.map(e=>h('li',{className:'p-item'},
         h('div',{className:'p-split'},h('strong',{},e.title),h('strong',{className:'p-money'},money(totals({estimates:[{...e,status:'approved'}],payments:[]}).agreed))),
         h('div',{className:'p-row'},chip(ESTIMATE[e.status](),e.status),h('span',{className:'p-dim'},day(e.issued_on))),
-        e.detail&&h('p',{className:'p-text'},e.detail),
+        e.items?.length?h('p',{},h('a',{href:'#obra/'+p.id+'/estimados/'+e.id},txt('See the full estimate','Ver el estimado completo'))):e.detail&&h('p',{className:'p-text'},e.detail),
         e.url&&h('p',{},h('a',{href:e.url,target:'_blank',rel:'noopener'},txt('Open PDF','Abrir PDF'))),
-        tools(editor(close=>form(fields(e),async v=>{await store.save('estimates',{id:e.id,...v});await reload();},txt('Save','Guardar'),close)),erase('estimates',e,txt('Delete this estimate? This cannot be undone.','¿Borrar este estimado? No se puede deshacer.')))))):empty(txt('Estimates for your project will appear here.','Aquí aparecerán los estimados de la obra.'))];
+        tools(e.items?.length?h('a',{className:'p-btn p-plain',href:'#obra/'+p.id+'/estimados/'+e.id+'/editar'},txt('Edit','Editar')):editor(close=>form(fields(e),async v=>{await store.save('estimates',{id:e.id,...v});await reload();},txt('Save','Guardar'),close)),erase('estimates',e,txt('Delete this estimate? This cannot be undone.','¿Borrar este estimado? No se puede deshacer.')))))):empty(txt('Estimates for your project will appear here.','Aquí aparecerán los estimados de la obra.'))];
   }},
   pagos:{part:'pagos',label:()=>txt('Payments','Pagos'),draw(p){
     const fields=(x={})=>[
@@ -408,7 +413,7 @@ const TABS={
         async v=>{await store.save('suggestions',{id:s.id,...v});await reload();},txt('Save reply','Guardar respuesta'),close),'plain'))))):staff&&empty(txt('The client has not sent suggestions yet.','El cliente aún no ha enviado sugerencias.'))]},
   acceso:{part:'clientes',staff:true,label:()=>txt('Client and details','Cliente y datos'),draw(p){
     const a=p.access;
-    const edit=(label,kind)=>opener(label,close=>form(clientFields(a||{}),async v=>{await store.saveAccess(p.id,clientData(v));await reload();},txt('Save client','Guardar cliente'),close),kind);
+    const edit=(label,kind)=>opener(label,close=>form(clientFields(a||{name:p.estimates.find(e=>e.client_name)?.client_name}),async v=>{await store.saveAccess(p.id,clientData(v));await reload();},txt('Save client','Guardar cliente'),close),kind);
     const message=txt('Hi! You can follow your project with FixRight at https://fixrightga.com/portal.html. Sign in with your invoice number and the last 4 digits of your phone.','¡Hola! Puedes seguir tu obra con FixRight en https://fixrightga.com/portal.html. Entra con tu número de factura y los últimos 4 números de tu teléfono.');
     return [
       h('h2',{},txt('Client','Cliente')),
@@ -422,8 +427,190 @@ const TABS={
       form(projectFields(p),async v=>{await store.save('projects',{id:p.id,...datesOrNull(v)});await reload();},txt('Save changes','Guardar cambios'))];
   }}
 };
+// An estimate made here is an estimate with lines. p is null for someone who has no project yet.
+function quoteLines(start,changed){
+  const box=h('div',{className:'q-lines'}),many=()=>[...box.children];
+  const cell=(name,label,props)=>h('label',{className:'q-'+name},label,h('input',{'data-field':name,autocomplete:'off',...props}));
+  const add=(i={})=>{
+    const line=h('div',{className:'q-line',role:'group','aria-label':txt('Line','Renglón')},
+      cell('description',txt('Work or material','Trabajo o material'),{type:'text',value:i.description||'',required:true,maxLength:500}),
+      cell('quantity',txt('Quantity','Cantidad'),{type:'number',min:'0.01',max:9999999,step:'0.01',inputMode:'decimal',value:String(i.quantity??1),required:true}),
+      cell('unit',txt('Unit','Unidad'),{type:'text',value:i.unit||'',maxLength:30,list:'q-units',placeholder:'sq ft'}),
+      cell('price',txt('Price each','Precio c/u'),{type:'number',min:0,max:99999999,step:'0.01',inputMode:'decimal',value:String(i.price??''),required:true}),
+      h('div',{className:'q-end'},h('output',{}),h('button',{type:'button',className:'p-btn p-plain q-drop',onclick:()=>{line.remove();changed();box.querySelector('input')?.focus();}},txt('Remove line','Quitar renglón'))));
+    box.append(line);return line;
+  };
+  // Enter moves on to a new line instead of saving a half-written estimate.
+  box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();add().querySelector('input').focus();changed();}});
+  (start.length?start:[{}]).forEach(add);
+  const read=()=>many().map(line=>{const v=Object.fromEntries([...line.querySelectorAll('input')].map(x=>[x.dataset.field,x.value.trim()]));return {...v,quantity:+v.quantity,price:+v.price};});
+  return {read,node:h('fieldset',{className:'p-checks q-set'},h('legend',{},txt('Lines of the estimate','Renglones del estimado')),h('datalist',{id:'q-units'},['sq ft',txt('hours','horas'),txt('days','días'),txt('pieces','piezas')].map(value=>h('option',{value}))),
+    box,h('button',{type:'button',className:'p-btn p-plain',onclick:()=>{add().querySelector('input').focus();changed();}},txt('Add line','Agregar renglón'))),
+    amounts(){const items=read();many().forEach((line,n)=>{line.querySelector('output').textContent=money(lineCents(items[n]));line.querySelector('.q-drop').hidden=items.length===1;});return items;}};
+}
+const newEstimate=base=>h('div',{className:'p-row p-menu'},h('a',{className:'p-btn p-main',href:base+'piso'},txt('Flooring estimate','Estimado de piso')),h('a',{className:'p-btn p-plain',href:base+'nuevo'},txt('Another job (blank)','Otro trabajo (en blanco)')));
+// Every estimate, from all projects.
+function estimates(projects){
+  const all=projects.flatMap(p=>p.estimates.map(e=>({...e,p}))).sort((a,b)=>b.issued_on.localeCompare(a.issued_on)||String(b.created_at).localeCompare(String(a.created_at)));
+  show(topBar(),h('a',{className:'p-back',href:'#'},txt('‹ All clients','‹ Todos los clientes')),h('h1',{},txt('Estimates','Estimados')),
+    can('clientes')||projects.length?[h('p',{className:'p-lead'},txt('Choose the job to begin.','Elige el trabajo para empezar.')),newEstimate('#estimados/')]:empty(txt('Someone who can create clients has to add the first project.','Primero alguien que pueda crear clientes tiene que agregar una obra.')),
+    all.length?h('ul',{className:'p-list'},all.map(e=>h('li',{},h('a',{className:'p-project',href:'#obra/'+e.p.id+'/estimados'+(e.items?.length?'/'+e.id:'')},
+      h('span',{className:'p-split'},h('strong',{},e.title),h('strong',{className:'p-money'},money(totals({estimates:[{...e,status:'approved'}],payments:[]}).agreed))),
+      h('span',{className:'p-dim'},[e.client_name||e.p.access?.name||e.p.title,day(e.issued_on)].filter(Boolean).join(' · ')),chip(ESTIMATE[e.status](),e.status))))):empty(txt('There are no estimates yet.','Todavía no hay estimados.')));
+}
+const FLOOR={laminate:()=>txt('laminate flooring','piso laminado'),vinyl:()=>txt('vinyl plank flooring (LVP)','piso de vinil (LVP)'),hardwood:()=>txt('solid hardwood flooring','piso de madera sólida'),engineered:()=>txt('engineered wood flooring','piso de madera de ingeniería'),tile:()=>txt('tile flooring','piso de cerámica o porcelanato'),carpet:()=>txt('carpet','alfombra'),other:()=>txt('flooring','piso')};
+// Remembers the last prices on this device, so they are typed once.
+const PRICES='fixright-piso-precios';
+function floorSurvey(p,projects){
+  let saved={};try{saved=(!demo&&JSON.parse(localStorage.getItem(PRICES)))||{};}catch{}
+  const yesNo=[['',txt('Choose','Elige')],['yes',txt('Yes','Sí')],['no','No']];
+  const part=text=>({type:'node',node:h('h2',{},text)});
+  const ask=(name,label,options=yesNo,extra)=>({name,label,options,required:true,value:'',...extra});
+  const price=(name,label,when)=>({name,label,when,type:'number',min:0,max:99999999,step:'0.01',inputMode:'decimal',required:true,value:saved[name]??''});
+  const count=(name,label,when)=>({name,label,when,type:'number',min:1,max:9999,step:1,inputMode:'numeric',required:true});
+  const box=h('div',{}),area=h('p',{className:'q-sum',role:'status'});
+  const cell=(name,label,props)=>h('label',{className:'q-'+name},label,h('input',{'data-field':name,autocomplete:'off',...props}));
+  const feet=(name,label)=>cell(name,label,{type:'number',min:0,max:9999,step:'0.01',inputMode:'decimal',required:true});
+  const inches=(name,label)=>cell(name,label,{type:'number',min:0,max:'11.99',step:'0.01',inputMode:'decimal',placeholder:'0'});
+  const addRoom=()=>{
+    const room=h('div',{className:'q-line q-room',role:'group','aria-label':txt('Room','Cuarto o área')},
+      cell('description',txt('Room or area','Cuarto o área'),{type:'text',required:true,maxLength:80,placeholder:txt('Living room','Sala')}),
+      feet('long_ft',txt('Length: feet','Largo: pies')),inches('long_in',txt('Inches','Pulgadas')),feet('wide_ft',txt('Width: feet','Ancho: pies')),inches('wide_in',txt('Inches','Pulgadas')),
+      h('div',{className:'q-end'},h('output',{}),h('button',{type:'button',className:'p-btn p-plain q-drop',onclick:()=>{room.remove();refresh();box.querySelector('input').focus();}},txt('Remove area','Quitar área'))));
+    box.append(room);return room;
+  };
+  addRoom();
+  const read=()=>[...box.children].map(r=>Object.fromEntries([...r.querySelectorAll('input')].map(x=>[x.dataset.field,x.value.trim()])));
+  const is=(name,...values)=>a=>values.includes(a(name));
+  const fields=[
+    part(txt('1. Measurements','1. Medidas')),
+    {type:'node',name:'rooms',read,node:h('fieldset',{className:'p-checks q-set'},h('legend',{},txt('Measure each room. A closet or hallway goes as another area.','Mide cada cuarto. Un clóset o pasillo va como otra área.')),box,
+      h('button',{type:'button',className:'p-btn p-plain',onclick:()=>{addRoom().querySelector('input').focus();refresh();}},txt('Add area','Agregar área')))},
+    {type:'node',node:area},
+    part(txt('2. The new floor','2. El piso nuevo')),
+    ask('floor',txt('What floor will be installed?','¿Qué piso se va a instalar?'),[['',txt('Choose','Elige')],...choices(FLOOR).map(([v,t])=>[v,v==='other'?txt('Another','Otro'):t[0].toUpperCase()+t.slice(1)])]),
+    {name:'product',label:txt('Brand, color or model (optional)','Marca, color o modelo (opcional)'),maxLength:120,autocomplete:'off'},
+    ask('buyer',txt('Who buys the floor?','¿Quién compra el piso?'),[['',txt('Choose','Elige')],['fixright','FixRight'],['client',txt('The client','El cliente')]]),
+    {name:'waste',label:txt('Extra for cuts and waste (%)','Extra por cortes y desperdicio (%)'),type:'number',min:0,max:50,step:1,inputMode:'numeric',value:'10',required:true,hint:txt('10% is common. Raise it for diagonal layouts or rooms with many corners.','Lo común es 10%. Súbelo si va en diagonal o hay muchas esquinas.')},
+    price('material_price',txt('Price of the floor per sq ft (USD)','Precio del piso por sq ft (USD)'),is('buyer','fixright')),
+    price('install_price',txt('Labor to install, per sq ft (USD)','Mano de obra de instalar, por sq ft (USD)')),
+    ask('under',txt('Does it need underlayment?','¿Lleva base debajo (underlayment)?')),
+    price('under_price',txt('Underlayment per sq ft (USD)','Base por sq ft (USD)'),is('under','yes')),
+    part(txt('3. What is there now','3. Lo que hay ahora')),
+    ask('remove',txt('Does the current floor have to be removed?','¿Hay que quitar el piso actual?')),
+    price('remove_price',txt('Remove and haul away, per sq ft (USD)','Quitarlo y botarlo, por sq ft (USD)'),is('remove','yes')),
+    ask('level',txt('Does the subfloor need leveling or repair?','¿Hay que nivelar o reparar el subpiso?')),
+    price('level_price',txt('Price for the whole repair (USD)','Precio de todo el arreglo (USD)'),is('level','yes')),
+    ask('furniture',txt('Is there furniture to move?','¿Hay que mover muebles?')),
+    price('furniture_price',txt('Price to move furniture (USD)','Precio por mover muebles (USD)'),is('furniture','yes')),
+    part(txt('4. Edges and stairs','4. Bordes y escalera')),
+    ask('base',txt('Baseboards','Zócalos (baseboards)'),[['',txt('Choose','Elige')],['no',txt('Leave them alone','No se tocan')],['same',txt('Remove and reinstall the same ones','Quitar y volver a poner los mismos')],['new',txt('Install new ones','Poner nuevos')]]),
+    {name:'base_feet',when:is('base','same','new'),label:txt('Linear feet of baseboard','Pies lineales de zócalo'),type:'number',min:'0.01',max:99999,step:'0.01',inputMode:'decimal',required:true,hint:txt('Calculated from the walls of every area. Take off the door openings.','Calculado con las paredes de todas las áreas. Réstale las puertas.')},
+    price('base_price',txt('Price per linear foot (USD)','Precio por pie lineal (USD)'),is('base','same','new')),
+    ask('edges',txt('Does it need transition strips at doors or other floors?','¿Lleva transiciones en puertas o con otros pisos?')),
+    count('edges_count',txt('How many transition strips','Cuántas transiciones'),is('edges','yes')),
+    price('edges_price',txt('Price of each one, installed (USD)','Precio de cada una, instalada (USD)'),is('edges','yes')),
+    ask('stairs',txt('Are there stairs to cover?','¿Hay escalera que cubrir?')),
+    count('stairs_count',txt('How many steps','Cuántos escalones'),is('stairs','yes')),
+    price('stairs_price',txt('Price per step (USD)','Precio por escalón (USD)'),is('stairs','yes'))
+  ];
+  let f,typed=false;
+  const refresh=()=>{
+    const rooms=read(),total=floorSize(rooms),el=f.elements;
+    [...box.children].forEach((r,n)=>{r.querySelector('output').textContent=roomSize(rooms[n]).area+' sq ft';r.querySelector('.q-drop').hidden=rooms.length===1;});
+    area.textContent=txt('Total area: ','Área total: ')+total.area+' sq ft';
+    if(!typed)el.base_feet.value=total.border||'';
+    // A question that does not apply is hidden and does not block the form.
+    for(const {name,when} of fields)if(when){const on=when(x=>el[x].value);el[name].closest('label').hidden=!on;el[name].disabled=!on;}
+  };
+  f=form(fields.map(({when,...x})=>x),async({rooms,...a})=>{
+    if(!floorSize(rooms).area)throw new PortalError('area');
+    if(!demo)try{localStorage.setItem(PRICES,JSON.stringify({...saved,...Object.fromEntries(Object.entries(a).filter(([k,v])=>k.endsWith('_price')&&v!==''))}));}catch{}
+    const floor=FLOOR[a.floor](),side=(ft,inch)=>(+ft||0)+' ft'+(+inch?' '+inch+' in':'');
+    const detail=[txt('Measurements:','Medidas:'),...rooms.map(r=>r.description+': '+side(r.long_ft,r.long_in)+' × '+side(r.wide_ft,r.wide_in)+' = '+roomSize(r).area+' sq ft'),
+      txt('Total area: ','Área total: ')+floorSize(rooms).area+' sq ft',a.product&&txt('Floor: ','Piso: ')+a.product,a.buyer==='client'&&txt('The client buys the floor. Needed: ','El cliente compra el piso. Hacen falta: ')+Math.ceil(floorSize(rooms).area*(100+ +a.waste)/100)+' sq ft'+txt(', extra for cuts included.',', con el extra por cortes.')].filter(Boolean).join('\n');
+    const before=[...root.childNodes];
+    quoteEditor(p,null,projects,{title:txt('Installation: ','Instalación de ')+floor,detail,items:floorLines(a,rooms,floor,txt)},()=>{show(...before);scrollTo(0,0);});
+    scrollTo(0,0);
+  },txt('Work out the estimate','Calcular el estimado'),()=>go(p?'obra/'+p.id+'/estimados':'estimados'));
+  f.classList.add('q-form');
+  f.addEventListener('input',e=>{if(e.target.name==='base_feet')typed=true;refresh();});
+  refresh();
+  show(topBar(),h('a',{className:'p-back',href:p?'#obra/'+p.id+'/estimados':'#estimados'},txt('‹ Back','‹ Volver')),h('h1',{},txt('Flooring estimate','Estimado de piso')),
+    h('p',{className:'p-lead'},txt('Answer the questions and the portal does the math. You can change everything before saving.','Contesta las preguntas y el portal hace las cuentas. Puedes cambiar todo antes de guardar.')),f);
+}
+// start: lines already worked out by a survey; again: returns to its questions.
+function quoteEditor(p,e,projects=[],start,again){
+  const back=p?'#obra/'+p.id+'/estimados'+(e?'/'+e.id:''):'#estimados',sum=h('p',{className:'q-sum',role:'status'});
+  const nameOf=x=>x?.access?.name||x?.estimates.find(y=>y.client_name)?.client_name||'';
+  // created is kept so that trying again after a failure does not create the project twice.
+  let chosen=p,created=null;
+  const refresh=()=>{
+    const t=quoteTotals(lines.amounts(),f?.elements.discount_usd.value);
+    sum.textContent=txt('Total: ','Total: ')+money(t.total);
+  };
+  let f;const lines=quoteLines((e||start)?.items||[],()=>refresh());
+  f=form([
+    ...(!p&&projects.length?[{name:'who',label:txt('Who is it for?','¿Para quién es?'),required:!can('clientes'),options:[['',can('clientes')?txt('Someone new','Una persona nueva'):txt('Choose a client','Elige un cliente')],...projects.map(x=>[x.id,[x.access?.name,x.title].filter(Boolean).join(' · ')])],onchange:x=>{chosen=projects.find(y=>y.id===x.target.value)||null;f.elements.client_name.value=nameOf(chosen);f.elements.address.closest('label').hidden=!!chosen;}}]:[]),
+    {name:'client_name',label:txt('Client’s name','Nombre del cliente'),value:e?.client_name??nameOf(p),required:true,maxLength:120,autocomplete:'off'},
+    ...(p?[]:[{name:'address',label:txt('Address of the project (optional)','Dirección de la obra (opcional)'),maxLength:200,autocomplete:'off'}]),
+    {name:'title',label:txt('Work being estimated','Trabajo del estimado'),value:(e||start)?.title,required:true,maxLength:140,placeholder:txt('Bathroom remodel','Remodelación de baño')},
+    {name:'items',type:'node',...lines},
+    {name:'discount_usd',label:txt('Discount (USD, optional)','Descuento (USD, opcional)'),type:'number',min:0,max:9999999999,step:'0.01',inputMode:'decimal',value:+e?.discount_usd?String(e.discount_usd):''},
+    {type:'node',node:sum},
+    {name:'detail',label:txt('What it includes or leaves out (optional)','Qué incluye o qué no incluye (opcional)'),type:'textarea',value:(e||start)?.detail,maxLength:4000},
+    {name:'terms',label:txt('Payment and conditions (optional)','Forma de pago y condiciones (opcional)'),type:'textarea',value:e?.terms,maxLength:4000},
+    {name:'issued_on',label:txt('Date','Fecha'),type:'date',value:e?.issued_on||today(),required:true},
+    {name:'valid_until',label:txt('Valid until (optional)','Válido hasta (opcional)'),type:'date',value:e?.valid_until||''}
+  ],async({who,address,...v})=>{
+    const t=quoteTotals(v.items,v.discount_usd);
+    if(t.total<0)throw new PortalError('discount');
+    if(v.valid_until&&v.valid_until<v.issued_on)throw new PortalError('dates');
+    if(e?.status==='approved'&&t.total!==totals({estimates:[e],payments:[]}).agreed&&!confirm(txt('This estimate is already approved. The client’s balance will change. Save it?','Este estimado ya está aprobado. El balance del cliente va a cambiar. ¿Guardarlo?')))return;
+    const made=chosen||(created??=await store.save('projects',{title:v.title,address,status:'planning'}));
+    const row=await store.save('estimates',{...(e?{id:e.id}:{project_id:made.id,status:'draft'}),...v,discount_usd:t.discount/100,amount_usd:t.total/100,valid_until:v.valid_until||null});
+    current=null;go('obra/'+made.id+'/estimados/'+row.id);
+  },e?txt('Save changes','Guardar cambios'):txt('Save draft','Guardar borrador'),()=>go(back.slice(1)));
+  f.classList.add('q-form');f.addEventListener('input',refresh);refresh();
+  show(topBar(),again?h('button',{type:'button',className:'p-btn p-plain q-again',onclick:again},txt('‹ Back to the questions','‹ Volver a las preguntas')):h('a',{className:'p-back',href:back},txt('‹ Back','‹ Volver')),h('h1',{},e?txt('Edit estimate','Editar estimado'):start?txt('Review the estimate','Revisa el estimado'):txt('New estimate','Nuevo estimado')),
+    h('p',{className:'p-lead'},p?p.title:txt('For someone new, it creates the project too. The client’s invoice number can wait until they hire you.','Si la persona es nueva, también crea la obra. El número de factura del cliente puede esperar hasta que te contrate.')),
+    f);
+}
+function quoteView(p,e){
+  const t=quoteTotals(e.items,e.discount_usd),message=txt('Hi! Your FixRight estimate is ready at https://fixrightga.com/portal.html. Sign in with your invoice number and the last 4 digits of your phone.','¡Hola! Tu estimado de FixRight está listo en https://fixrightga.com/portal.html. Entra con tu número de factura y los últimos 4 números de tu teléfono.');
+  const setStatus=async status=>{await store.save('estimates',{id:e.id,status});await reload();};
+  const print=()=>{
+    // The browser suggests the page title as the name of the PDF.
+    const old=document.title;document.title=[txt('FixRight estimate','Estimado FixRight'),e.client_name,e.title].filter(Boolean).join(' - ');
+    addEventListener('afterprint',()=>{document.title=old;},{once:true});window.print();
+  };
+  const row=(label,cents,kind)=>h('div',{className:'p-split '+(kind||'')},h('span',{},label),h('span',{className:'p-money'},money(cents)));
+  show(topBar(),h('a',{className:'p-back',href:'#obra/'+p.id+'/estimados'},txt('‹ All estimates','‹ Todos los estimados')),
+    h('div',{className:'p-row q-status'},chip(ESTIMATE[e.status](),e.status)),
+    h('div',{className:'p-row p-tools'},staff&&e.status==='draft'&&button(txt('Show it to the client','Mostrar al cliente'),()=>setStatus('pending'),'main'),
+      h('button',{type:'button',className:'p-btn p-plain',onclick:print},txt('Print or save as PDF','Imprimir o guardar en PDF')),
+      staff&&h('a',{className:'p-btn p-plain',href:'#obra/'+p.id+'/estimados/'+e.id+'/editar'},txt('Edit','Editar')),
+      staff&&p.access&&e.status==='pending'&&h('a',{className:'p-btn p-plain',href:'sms:'+p.access.phone+'?&body='+encodeURIComponent(message)},txt('Text the client','Avisar por mensaje')),
+      staff&&opener(txt('Change status','Cambiar estado'),close=>form([{name:'status',label:txt('Status','Estado'),value:e.status,options:choices(ESTIMATE),hint:txt('Only approved estimates count toward the total.','Solo los aprobados suman al total de la obra.')}],v=>setStatus(v.status),txt('Save','Guardar'),close),'plain')),
+    staff&&can('clientes')&&!p.access&&h('p',{className:'p-dim q-hint'},txt('This client cannot sign in yet, so send the PDF. To let them in, add their phone and invoice in “Client and details”.','Este cliente todavía no puede entrar al portal; envíale el PDF. Para que entre, agrega su teléfono y factura en “Cliente y datos”.')),
+    h('article',{className:'q-sheet'},
+      h('div',{className:'q-head'},h('img',{src:'fixright-logo.png',alt:'FixRight Home Renovations'}),h('p',{},h('strong',{},'FixRight Home Renovations LLC'),h('br'),'Atlanta, Georgia',h('br'),'(786) 956-7489',h('br'),'fixrightga.com')),
+      h('h1',{},txt('Estimate','Estimado')),
+      h('dl',{className:'q-facts'},[[txt('Client','Cliente'),e.client_name],[txt('Work','Trabajo'),e.title],[txt('Address','Dirección'),p.address],[txt('Date','Fecha'),day(e.issued_on)],[txt('Valid until','Válido hasta'),day(e.valid_until)]].filter(x=>x[1]).map(([a,b])=>h('div',{},h('dt',{},a),h('dd',{},b)))),
+      h('ul',{className:'q-items'},e.items.map(i=>h('li',{},h('div',{className:'p-split'},h('span',{},i.description),h('span',{className:'p-money'},money(lineCents(i)))),
+        (+i.quantity!==1||i.unit)&&h('span',{className:'p-dim'},new Intl.NumberFormat('en-US').format(i.quantity)+(i.unit?' '+i.unit:'')+' × '+money(Math.round(i.price*100)))))),
+      h('div',{className:'q-total'},t.discount>0&&[row(txt('Subtotal','Subtotal'),t.subtotal),row(txt('Discount','Descuento'),-t.discount)],row(txt('Total','Total'),t.total,'q-grand')),
+      e.detail&&[h('h2',{},txt('What it includes','Qué incluye')),h('p',{className:'p-text'},e.detail)],
+      e.terms&&[h('h2',{},txt('Payment and conditions','Forma de pago y condiciones')),h('p',{className:'p-text'},e.terms)]));
+}
 const opens=x=>staff?can(x.part):!x.staff;
-function draw(p,tab){
+function draw(p,tab,item,action){
+  if(tab==='estimados'&&item){
+    const e=p.estimates.find(x=>x.id===item&&x.items?.length);
+    if(staff&&item==='piso')return floorSurvey(p);
+    if(staff&&(item==='nuevo'||e&&action==='editar'))return quoteEditor(p,e);
+    if(e)return quoteView(p,e);
+  }
   const t=totals(p),many=staff||current.many;
   const fact=(label,value,extra)=>h('div',{className:'p-fact '+(extra||'')},h('dt',{},label),h('dd',{},value));
   const names=Object.entries(TABS).filter(([,x])=>opens(x));
@@ -456,11 +643,17 @@ async function route(){
       if(mine===turn){current=null;inventory(items,size,{materiales:'material',almacen:'board'}[location.hash.split('/')[1]]||'tool');}
       return;
     }
-    let [,id,tab]=location.hash.slice(1).split('/');
+    if(staff&&can('pagos')&&/^#estimados(\/|$)/.test(location.hash)){
+      const projects=await store.projects(),which=location.hash.split('/')[1];
+      if(mine===turn){current=null;if(which==='piso')floorSurvey(null,projects);else if(which==='nuevo')quoteEditor(null,null,projects);else estimates(projects);}
+      return;
+    }
+    let [,id,tab,item='',action='']=location.hash.slice(1).split('/');
     if(!location.hash.startsWith('#obra/'))id='';
-    if(!TABS[tab]||!opens(TABS[tab]))tab=Object.keys(TABS).find(k=>opens(TABS[k]));
+    if(!TABS[tab]||!opens(TABS[tab])){tab=Object.keys(TABS).find(k=>opens(TABS[k]));item='';}
+    const place=[tab,item,action].join('/');
     // Moving between sections of the same project does not need the network again.
-    if(id&&current?.project?.id===id&&current.mode===mode&&current.tab!==tab&&Date.now()-loadedAt<3e6){if(mine===turn){current.tab=tab;draw(current.project,tab);}return;}
+    if(id&&current?.project?.id===id&&current.mode===mode&&current.place!==place&&Date.now()-loadedAt<3e6){if(mine===turn){current.place=place;draw(current.project,tab,item,action);}return;}
     let many=false;
     if(!id||!staff){
       const projects=await store.projects();
@@ -474,7 +667,7 @@ async function route(){
     const project=await store.project(id);
     if(mine!==turn)return;
     if(!project){current=null;return go('');}
-    current={id,tab,mode,many,project};loadedAt=Date.now();draw(project,tab);
+    current={id,place,mode,many,project};loadedAt=Date.now();draw(project,tab,item,action);
   }catch(e){
     if(mine!==turn)return;
     if(e.code==='signin')return login();
