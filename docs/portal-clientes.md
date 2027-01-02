@@ -25,6 +25,8 @@ sigue en `portal.html?ejemplo`, sin ningún enlace que lleve allí: solo sirve p
   "Estimado de piso" hace las preguntas (`floorSurvey` en `portal.js`) y `floorLines`, en
   `portal-data.js`, las convierte en renglones. Los últimos precios se recuerdan solo en ese aparato.
   Para alguien nuevo se crea también la obra, sin factura ni entrada; eso necesita además la parte `clientes`.
+  El PDF lo dibuja `estimate-pdf.js` en el mismo aparato, con la librería jsPDF 4.2.1 (licencia MIT), copiada
+  sin cambios en `dist/`. Solo admite letras del español y el inglés; quita emojis.
 - **Inventario:** `portal.html#inventario`, para el dueño y quien tenga esa parte. Usa la tabla `fr_inventory`,
   que se crea con `fixright-home-renovations/supabase/inventario.sql`. Los botones −1 y +1 suman
   en la base de datos (`fr_inventory_move`), para que dos personas a la vez no se borren la cuenta.

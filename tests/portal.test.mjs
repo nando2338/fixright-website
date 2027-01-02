@@ -5,6 +5,7 @@ import {cleanStaff} from '../netlify/lib/portal-staff.mjs';
 import {createHandler} from '../netlify/functions/fixright-portal-login.mjs';
 import {createHandler as staffHandler} from '../netlify/functions/fixright-portal-staff.mjs';
 import {totals,quoteTotals,floorSize,floorLines,arrange,isLow,PARTS,cleanSpot,spotFits,liveStore,sampleStore} from '../fixright-home-renovations/dist/portal-data.js';
+import {printable,fileName} from '../fixright-home-renovations/dist/estimate-pdf.js';
 const client='00000000-0000-4000-8000-0000000000c1',project='11111111-1111-4111-8111-111111111111';
 const site='https://fixrightga.com',env=k=>({FIXRIGHT_SUPABASE_SECRET_KEY:'secret-key'})[k],url='https://x.supabase.co';
 const enter=(handler,{body={invoice:' FR-1024 ',phone4:'4821'},origin=site,context={ip:'203.0.113.9'}}={})=>handler(new Request(site+'/api/fixright-portal-login',{method:'POST',headers:{origin},body:JSON.stringify(body)}),context);
@@ -159,4 +160,8 @@ test('a flooring estimate turns measurements and answers into lines',()=>{
   const all=floorLines({...no,buyer:'fixright',material_price:'3.5',under:'yes',under_price:'0.5',remove:'yes',remove_price:'1',level:'yes',level_price:'200',furniture:'yes',furniture_price:'50',base:'new',base_price:'4',edges:'yes',edges_count:'2',edges_price:'25',stairs:'yes',stairs_count:'13',stairs_price:'60'},rooms,'piso',es);
   assert.deepEqual(all.map(i=>[i.quantity,i.price]),[[154,3.5],[140,2],[140,1],[140,0.5],[1,200],[61,4],[2,25],[13,60],[1,50]]);
   assert.equal(quoteTotals(all,0).total,(539+280+140+70+200+244+50+780+50)*100);
+});
+test('the estimate PDF keeps Spanish text and gets a safe file name',()=>{
+  assert.equal(printable('Año “nuevo” — 12 × $4.50 ¿sí? 🏠\n2″'),'Año “nuevo” — 12 × $4.50 ¿sí? \n2"');
+  assert.equal(fileName(['Estimado','','Peña/B: "x"']),'Estimado - Pena B x.pdf');
 });

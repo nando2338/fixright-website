@@ -1,6 +1,7 @@
 // "Mi obra": what each client sees, and the same screens with editing tools for FixRight's team.
 import {projectURL,publishableKey} from './portal-config.js';
 import {liveStore,sampleStore,totals,quoteTotals,lineCents,roomSize,floorSize,floorLines,isLow,PARTS,letter,cleanSpot,spotFits,PortalError} from './portal-data.js';
+import {estimatePdf,fileName} from './estimate-pdf.js';
 
 // lang, language, txt and smallPhoto come from the page's shared scripts.
 const root=document.getElementById('mi-obra');
@@ -49,6 +50,7 @@ const ERRORS={
   spot:()=>txt('That position is not in your storage. Check it, or change the storage size in “Storage”.','Esa posición no existe en tu almacén. Revísala o cambia el tamaño en “Almacén”.'),
   smaller:()=>txt('Some things are in positions that would disappear. Move them first.','Hay cosas en posiciones que desaparecerían. Muévelas primero.'),
   dates:()=>txt('“Valid until” must be after the date of the estimate.','“Válido hasta” tiene que ser después de la fecha del estimado.'),
+  share:()=>txt('Your phone did not open the share menu. Tap the button again.','Tu teléfono no abrió el menú para compartir. Toca el botón otra vez.'),
   area:()=>txt('Write the length and width of at least one area.','Escribe el largo y el ancho de al menos un área.'),
   discount:()=>txt('The discount is larger than the sum of the lines.','El descuento es mayor que la suma de los renglones.'),
   failed:()=>txt('We could not complete this. Try again.','No se pudo completar. Intenta de nuevo.')
@@ -579,29 +581,48 @@ function quoteEditor(p,e,projects=[],start,again){
 function quoteView(p,e){
   const t=quoteTotals(e.items,e.discount_usd),message=txt('Hi! Your FixRight estimate is ready at https://fixrightga.com/portal.html. Sign in with your invoice number and the last 4 digits of your phone.','¡Hola! Tu estimado de FixRight está listo en https://fixrightga.com/portal.html. Entra con tu número de factura y los últimos 4 números de tu teléfono.');
   const setStatus=async status=>{await store.save('estimates',{id:e.id,status});await reload();};
+  const name=fileName([txt('FixRight estimate','Estimado FixRight'),e.client_name,e.title]),company=['FixRight Home Renovations LLC','Atlanta, Georgia','(786) 956-7489','fixrightga.com'];
+  const facts=[[txt('Client','Cliente'),e.client_name],[txt('Work','Trabajo'),e.title],[txt('Address','Dirección'),p.address],[txt('Date','Fecha'),day(e.issued_on)],[txt('Valid until','Válido hasta'),day(e.valid_until)]].filter(x=>x[1]);
+  const each=i=>(+i.quantity!==1||i.unit)&&new Intl.NumberFormat('en-US').format(i.quantity)+(i.unit?' '+i.unit:'')+' × '+money(Math.round(i.price*100));
+  const sections=[[txt('What it includes','Qué incluye'),e.detail],[txt('Payment and conditions','Forma de pago y condiciones'),e.terms]].filter(x=>x[1]);
+  const totalRows=[...(t.discount>0?[[txt('Subtotal','Subtotal'),t.subtotal],[txt('Discount','Descuento'),-t.discount]]:[]),[txt('Total','Total'),t.total]];
+  // Made as soon as the estimate opens: phones only allow sharing right after the tap.
+  let file=null;
+  const make=()=>file??=estimatePdf({name,company,heading:txt('Estimate','Estimado'),facts,items:e.items.map(i=>({text:i.description,amount:money(lineCents(i)),detail:each(i)})),totals:totalRows.map(([a,b])=>[a,money(b)]),sections}).catch(x=>{file=null;throw x;});
+  make().catch(()=>{});
+  const download=async()=>{
+    const url=URL.createObjectURL(await make()),a=h('a',{href:url,download:name});
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),6e4);
+  };
+  const share=async()=>{
+    try{await navigator.share({files:[await make()],title:name.replace(/\.pdf$/,'')});}
+    catch(x){if(x.name!=='AbortError')throw x.name==='NotAllowedError'?new PortalError('share'):x;} // AbortError: they closed the menu.
+  };
+  let canShare=false;try{canShare=!!navigator.canShare?.({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]});}catch{}
   const print=()=>{
     // The browser suggests the page title as the name of the PDF.
-    const old=document.title;document.title=[txt('FixRight estimate','Estimado FixRight'),e.client_name,e.title].filter(Boolean).join(' - ');
+    const old=document.title;document.title=name.replace(/\.pdf$/,'');
     addEventListener('afterprint',()=>{document.title=old;},{once:true});window.print();
   };
   const row=(label,cents,kind)=>h('div',{className:'p-split '+(kind||'')},h('span',{},label),h('span',{className:'p-money'},money(cents)));
   show(topBar(),h('a',{className:'p-back',href:'#obra/'+p.id+'/estimados'},txt('‹ All estimates','‹ Todos los estimados')),
     h('div',{className:'p-row q-status'},chip(ESTIMATE[e.status](),e.status)),
-    h('div',{className:'p-row p-tools'},staff&&e.status==='draft'&&button(txt('Show it to the client','Mostrar al cliente'),()=>setStatus('pending'),'main'),
-      h('button',{type:'button',className:'p-btn p-plain',onclick:print},txt('Print or save as PDF','Imprimir o guardar en PDF')),
+    h('div',{className:'p-row p-tools'},canShare&&button(txt('Share PDF','Compartir PDF'),share,'main'),button(txt('Download PDF','Descargar PDF'),download,canShare?'plain':'main')),
+    canShare&&h('p',{className:'p-dim q-hint'},txt('With “Share PDF” you choose the contact and the app: Messages, WhatsApp, email…','Con “Compartir PDF” eliges el contacto y la aplicación: Mensajes, WhatsApp, correo…')),
+    h('div',{className:'p-row p-tools'},staff&&e.status==='draft'&&button(txt('Show it to the client','Mostrar al cliente'),()=>setStatus('pending')),
+      h('button',{type:'button',className:'p-btn p-plain',onclick:print},txt('Print','Imprimir')),
       staff&&h('a',{className:'p-btn p-plain',href:'#obra/'+p.id+'/estimados/'+e.id+'/editar'},txt('Edit','Editar')),
       staff&&p.access&&e.status==='pending'&&h('a',{className:'p-btn p-plain',href:'sms:'+p.access.phone+'?&body='+encodeURIComponent(message)},txt('Text the client','Avisar por mensaje')),
       staff&&opener(txt('Change status','Cambiar estado'),close=>form([{name:'status',label:txt('Status','Estado'),value:e.status,options:choices(ESTIMATE),hint:txt('Only approved estimates count toward the total.','Solo los aprobados suman al total de la obra.')}],v=>setStatus(v.status),txt('Save','Guardar'),close),'plain')),
-    staff&&can('clientes')&&!p.access&&h('p',{className:'p-dim q-hint'},txt('This client cannot sign in yet, so send the PDF. To let them in, add their phone and invoice in “Client and details”.','Este cliente todavía no puede entrar al portal; envíale el PDF. Para que entre, agrega su teléfono y factura en “Cliente y datos”.')),
+    staff&&can('clientes')&&!p.access&&h('p',{className:'p-dim q-hint'},txt('This client cannot sign in yet, so send the PDF. To let them in, add their phone and invoice in “Client and details”.','Este cliente todavía no puede entrar al portal; compártele el PDF. Para que entre, agrega su teléfono y factura en “Cliente y datos”.')),
     h('article',{className:'q-sheet'},
-      h('div',{className:'q-head'},h('img',{src:'fixright-logo.png',alt:'FixRight Home Renovations'}),h('p',{},h('strong',{},'FixRight Home Renovations LLC'),h('br'),'Atlanta, Georgia',h('br'),'(786) 956-7489',h('br'),'fixrightga.com')),
+      h('div',{className:'q-head'},h('img',{src:'fixright-logo.png',alt:'FixRight Home Renovations'}),h('p',{},h('strong',{},company[0]),company.slice(1).flatMap(x=>[h('br'),x]))),
       h('h1',{},txt('Estimate','Estimado')),
-      h('dl',{className:'q-facts'},[[txt('Client','Cliente'),e.client_name],[txt('Work','Trabajo'),e.title],[txt('Address','Dirección'),p.address],[txt('Date','Fecha'),day(e.issued_on)],[txt('Valid until','Válido hasta'),day(e.valid_until)]].filter(x=>x[1]).map(([a,b])=>h('div',{},h('dt',{},a),h('dd',{},b)))),
+      h('dl',{className:'q-facts'},facts.map(([a,b])=>h('div',{},h('dt',{},a),h('dd',{},b)))),
       h('ul',{className:'q-items'},e.items.map(i=>h('li',{},h('div',{className:'p-split'},h('span',{},i.description),h('span',{className:'p-money'},money(lineCents(i)))),
-        (+i.quantity!==1||i.unit)&&h('span',{className:'p-dim'},new Intl.NumberFormat('en-US').format(i.quantity)+(i.unit?' '+i.unit:'')+' × '+money(Math.round(i.price*100)))))),
-      h('div',{className:'q-total'},t.discount>0&&[row(txt('Subtotal','Subtotal'),t.subtotal),row(txt('Discount','Descuento'),-t.discount)],row(txt('Total','Total'),t.total,'q-grand')),
-      e.detail&&[h('h2',{},txt('What it includes','Qué incluye')),h('p',{className:'p-text'},e.detail)],
-      e.terms&&[h('h2',{},txt('Payment and conditions','Forma de pago y condiciones')),h('p',{className:'p-text'},e.terms)]));
+        each(i)&&h('span',{className:'p-dim'},each(i))))),
+      h('div',{className:'q-total'},totalRows.map(([label,cents],n)=>row(label,cents,n===totalRows.length-1&&'q-grand'))),
+      sections.map(([title,text])=>[h('h2',{},title),h('p',{className:'p-text'},text)])));
 }
 const opens=x=>staff?can(x.part):!x.staff;
 function draw(p,tab,item,action){
