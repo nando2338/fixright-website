@@ -1,6 +1,6 @@
 # Estado del proyecto FixRight
 
-Última actualización: 30 de diciembre de 2026 (hora de Atlanta).
+Última actualización: 2 de enero de 2027 (hora de Atlanta).
 Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 
 ## Cómo está hoy
@@ -18,7 +18,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 | Calendario | "FixRight – Visitas y estimados", en la cuenta de Google del negocio. Sus citas se ven en rojo (lo pidió el dueño el 22 de diciembre). No aparece en la cuenta personal del dueño. |
 | Portal de clientes ("Mi obra") | Publicado. El cliente ve avances, fotos, videos, estimados, pagos y balance, y envía sugerencias. El equipo carga todo desde la misma página. Las tablas ya están en Supabase. La clave está en Netlify. El dueño puede agregar a otros administradores. El cliente entra con número de factura y los últimos 4 números de su teléfono. |
 | Inventario de herramientas y materiales | Publicado dentro del portal (`portal.html#inventario`), solo para administradores. Las tablas ya están en Supabase. |
-| Estimados hechos en el portal | Publicado. Sección "Estimados" (`portal.html#estimados`), con el estimado de piso que pregunta medidas y precios. Las tablas ya están en Supabase. |
+| Estimados hechos en el portal | Publicado. Sección "Estimados" (`portal.html#estimados`), con el estimado de piso que pregunta medidas y precios. Cada estimado se descarga en PDF o se comparte desde el teléfono. Las tablas ya están en Supabase. |
 | Permisos por persona en el portal | Publicado. El dueño marca en "Personas con acceso" qué partes abre cada una y lo cambia cuando quiera. La base de datos lo hace cumplir. |
 | Perfil de Google Business | Verificado, en la cuenta de Google del negocio. Muestra https://fixrightga.com, el teléfono del negocio y once ciudades de Georgia. En la cuenta personal del dueño hay tres perfiles repetidos sin verificar. |
 | Voz y guion telefónico de Luna | Están en Retell. Publicada: V0. Hay dos borradores sin publicar, V1 y V2. **V2 prohíbe agendar**: publicarla tal como está apagaría las citas por teléfono. |
@@ -39,7 +39,7 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
    parte se probó en una copia de la base, no en la real.
 6. **Permisos por persona:** que el dueño agregue a la primera persona con su propia sesión. Con el
    Supabase real falta probar las pantallas y el enlace de invitación con casillas.
-7. **Estimados en el portal:** que el dueño haga el primero de piso con su sesión y diga qué cambiar.
+7. **Estimados en el portal:** que el dueño haga el primero de piso con su sesión y diga qué cambiar. Comprobar en su teléfono "Compartir PDF" y "Descargar PDF".
    Después, hacer las preguntas de los demás trabajos.
 8. **Documentación:** `fixright-home-renovations/README.md` todavía dice que el
    chat funciona con respuestas locales. Ya usa IA.
@@ -54,6 +54,17 @@ Las reglas para actualizar este registro están en [AGENTS.md](../AGENTS.md).
 ## Historial
 
 Lo más reciente va arriba.
+
+### 2 de enero de 2027
+
+- Al dueño le gustó el estimado y pidió descargarlo en PDF en el celular o compartirlo con un número o
+  un contacto. Cada estimado tiene ahora "Compartir PDF", que abre el menú del teléfono para elegir el
+  contacto y la aplicación (Mensajes, WhatsApp, correo), y "Descargar PDF". Lleva el logo. El PDF se crea
+  en el mismo aparato, sin enviarlo a ningún servicio. El cliente tiene los mismos botones en su obra.
+  Donde el navegador no permite compartir archivos solo sale "Descargar PDF".
+  - Probado en Chromium, en español en tamaño de teléfono y en inglés en computadora: descargar, un
+    estimado de tres páginas, y compartir con un menú simulado.
+  - Sin probar: el menú de compartir de un teléfono de verdad.
 
 ### 30 de diciembre de 2026
 
